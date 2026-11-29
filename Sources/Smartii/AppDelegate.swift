@@ -432,10 +432,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let oldSolve = settings.solveResponseMode
         let oldGod = settings.godmodeResponseMode
         let oldNotifications = settings.completionNotifications
+        let oldFormat = settings.clipboardFormat
         defer {
             settings.solveResponseMode = oldSolve
             settings.godmodeResponseMode = oldGod
             settings.completionNotifications = oldNotifications
+            settings.clipboardFormat = oldFormat
         }
         for mode in Settings.ResponseMode.allCases {
             settings.solveResponseMode = mode
@@ -446,7 +448,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         settings.completionNotifications = false
-        finishAnswer(question: "Smoke test", answer: "Clipboard smoke test", isGodmode: false, mode: .clipboard, target: nil)
+        settings.clipboardFormat = .plain
+        finishAnswer(question: "Smoke test", answer: "**Clipboard** smoke test", isGodmode: false, mode: .clipboard, target: nil)
         guard NSPasteboard.general.string(forType: .string) == "Clipboard smoke test" else {
             throw SmartiiError.message("Clipboard delivery failed")
         }
@@ -454,7 +457,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard NSPasteboard.general.string(forType: .string) == "Fallback smoke test" else {
             throw SmartiiError.message("Typing fallback failed")
         }
-        print("PASS: response mode persistence, chat routing, clipboard delivery, safe typing fallback")
+        try AnswerFormatting.smokeTest()
+        print("PASS: response mode persistence, chat routing, clipboard delivery, safe typing fallback, clipboard formatting")
     }
 
     private func notifyResult(_ message: String, error: Bool = false) {
@@ -657,9 +661,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Auto-copy to the clipboard if enabled.
         if mode == .clipboard || (mode.showsChat && Settings.shared.autoCopyAnswer) {
-            let pasteboard = NSPasteboard.general
-            pasteboard.clearContents()
-            pasteboard.setString(answer, forType: .string)
+            AnswerFormatting.copy(answer, format: Settings.shared.clipboardFormat)
         }
 
         // Persistent side effects on every completed answer.
@@ -672,11 +674,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if mode == .clipboard {
             notifyResult("Answer copied to clipboard.")
         } else if mode == .type {
-            if AX.insert(answer, into: target) {
+            if AX.insert(AnswerFormatting.plain(answer), into: target) {
                 notifyResult("Answer inserted.")
             } else {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(answer, forType: .string)
+                AnswerFormatting.copy(answer, format: .plain)
                 notifyResult("Could not insert into the original field. Answer copied to clipboard.")
             }
         }

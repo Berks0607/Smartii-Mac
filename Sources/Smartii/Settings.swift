@@ -26,6 +26,7 @@ final class SettingsWindowController: NSObject {
     private let copyCheckbox = NSButton(checkboxWithTitle: "Copy answers to the clipboard", target: nil, action: nil)
     private let soundsCheckbox = NSButton(checkboxWithTitle: "Play sounds", target: nil, action: nil)
     private let contextCheckbox = NSButton(checkboxWithTitle: "Send recent messages for context", target: nil, action: nil)
+    private let clipboardFormatPopup = NSPopUpButton()
     private let solveResponsePopup = NSPopUpButton()
     private let godResponsePopup = NSPopUpButton()
     private let completionCheckbox = NSButton(checkboxWithTitle: "Notify me when a background answer is ready", target: nil, action: nil)
@@ -261,6 +262,10 @@ final class SettingsWindowController: NSObject {
         }
         launchCheckbox.action = #selector(launchToggled)
 
+        for format in Settings.ClipboardFormat.allCases {
+            clipboardFormatPopup.addItem(withTitle: format.title)
+            clipboardFormatPopup.lastItem?.representedObject = format.rawValue
+        }
         for popup in [solveResponsePopup, godResponsePopup] {
             for mode in Settings.ResponseMode.allCases {
                 popup.addItem(withTitle: mode.title)
@@ -307,6 +312,7 @@ final class SettingsWindowController: NSObject {
             caption("Solve Screen shortcut"), solveResponsePopup,
             caption("Godmode shortcut"), godResponsePopup,
             completionCheckbox,
+            caption("Clipboard format (typing always uses plain text)"), clipboardFormatPopup,
             spacer(6),
             permissions,
             spacer(6),
@@ -538,6 +544,7 @@ final class SettingsWindowController: NSObject {
         solveResponsePopup.selectItem(withTitle: settings.solveResponseMode.title)
         godResponsePopup.selectItem(withTitle: settings.godmodeResponseMode.title)
         completionCheckbox.state = settings.completionNotifications ? .on : .off
+        clipboardFormatPopup.selectItem(withTitle: settings.clipboardFormat.title)
         launchCheckbox.state = settings.launchAtLogin ? .on : .off
         statusLabel.stringValue = ""
         testKeyStatus.stringValue = ""
@@ -738,6 +745,7 @@ final class SettingsWindowController: NSObject {
         settings.solveResponseMode = Settings.ResponseMode(rawValue: solveResponsePopup.selectedItem?.representedObject as? String ?? "") ?? .clipboard
         settings.godmodeResponseMode = Settings.ResponseMode(rawValue: godResponsePopup.selectedItem?.representedObject as? String ?? "") ?? .type
         settings.completionNotifications = completionCheckbox.state == .on
+        settings.clipboardFormat = Settings.ClipboardFormat(rawValue: clipboardFormatPopup.selectedItem?.representedObject as? String ?? "") ?? .plain
         let key = liveKey()
         if !key.isEmpty { settings.setAPIKey(key, for: id) }
         statusLabel.stringValue = "Saved ✓"
@@ -1125,9 +1133,7 @@ final class HistoryWindowController: NSObject {
 
     @objc fileprivate func copyTapped(_ sender: NSButton) {
         guard sender.tag >= 0, sender.tag < items.count else { return }
-        let pb = NSPasteboard.general
-        pb.clearContents()
-        pb.setString(items[sender.tag].answer, forType: .string)
+        AnswerFormatting.copy(items[sender.tag].answer, format: Settings.shared.clipboardFormat)
     }
 
     @objc private func closeTapped() { close() }

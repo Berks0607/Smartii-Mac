@@ -256,6 +256,22 @@ final class Settings {
         set { defaults.set(newValue, forKey: "completionNotifications") }
     }
 
+    enum ClipboardFormat: String, CaseIterable {
+        case plain, rich, markdown
+        var title: String {
+            switch self {
+            case .plain: return "Plain text (no Markdown symbols)"
+            case .rich: return "Rich text (preserve formatting)"
+            case .markdown: return "Raw Markdown"
+            }
+        }
+    }
+
+    var clipboardFormat: ClipboardFormat {
+        get { ClipboardFormat(rawValue: defaults.string(forKey: "clipboardFormat") ?? "") ?? .plain }
+        set { defaults.set(newValue.rawValue, forKey: "clipboardFormat") }
+    }
+
     // MARK: Panel frame
 
     /// Last-saved panel frame, or nil if never persisted.
