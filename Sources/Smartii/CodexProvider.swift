@@ -1,18 +1,71 @@
 import Foundation
 
 enum CodexProvider {
+    private static func environment() -> [String: String] {
+        var env = ProcessInfo.processInfo.environment
+        env.removeValue(forKey: "OPENAI_API_KEY")
+        env.removeValue(forKey: "CODEX_API_KEY")
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:\(home)/.local/bin:\(home)/.npm-global/bin:" + (env["PATH"] ?? "/usr/bin:/bin")
+        return env
+    }
+
+    private static func executable() throws -> URL {
+        let fm = FileManager.default
+        if let bundled = Bundle.main.url(forAuxiliaryExecutable: "codex"), fm.isExecutableFile(atPath: bundled.path) {
+            return bundled
+        }
+        let paths = (environment()["PATH"] ?? "").split(separator: ":").map { String($0) + "/codex" }
+        guard let path = paths.first(where: { fm.isExecutableFile(atPath: $0) }) else {
+            throw SmartiiError.message("Bundled Codex is missing. Reinstall Smartii.")
+        }
+        return URL(fileURLWithPath: path)
+    }
+
+    static func connect() async throws {
+        try await Task.detached(priority: .userInitiated) {
+            let binary = try executable()
+            func status() throws -> Bool {
+                let process = Process()
+                process.executableURL = binary
+                process.arguments = ["login", "status"]
+                process.environment = environment()
+                let output = Pipe()
+                process.standardOutput = output
+                process.standardError = output
+                try process.run()
+                let data = output.fileHandleForReading.readDataToEndOfFile()
+                process.waitUntilExit()
+                return process.terminationStatus == 0 && String(decoding: data, as: UTF8.self).lowercased().contains("chatgpt")
+            }
+            if try status() { return }
+            let login = Process()
+            login.executableURL = binary
+            login.arguments = ["login"]
+            login.environment = environment()
+            login.standardInput = FileHandle.nullDevice
+            login.standardOutput = FileHandle.nullDevice
+            login.standardError = FileHandle.nullDevice
+            try login.run()
+            let deadline = Date().addingTimeInterval(300)
+            while login.isRunning && Date() < deadline {
+                Thread.sleep(forTimeInterval: 0.2)
+            }
+            if login.isRunning {
+                login.terminate()
+                throw SmartiiError.message("Sign-in timed out. Click Connect with ChatGPT again.")
+            }
+            guard login.terminationStatus == 0, try status() else {
+                throw SmartiiError.message("ChatGPT sign-in was not completed. Try connecting again.")
+            }
+        }.value
+    }
+
     static func answer(prompt: String, imageDataURL: String?, model: String) async throws -> String {
         try await Task.detached(priority: .userInitiated) {
             let fm = FileManager.default
-            let home = fm.homeDirectoryForCurrentUser.path
-            var env = ProcessInfo.processInfo.environment
-            env.removeValue(forKey: "OPENAI_API_KEY")
-            env.removeValue(forKey: "CODEX_API_KEY")
-            env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:\(home)/.local/bin:\(home)/.npm-global/bin:" + (env["PATH"] ?? "/usr/bin:/bin")
-            let candidates = env["PATH"]!.split(separator: ":").map { String($0) + "/codex" }
-            guard let executable = candidates.first(where: { fm.isExecutableFile(atPath: $0) }) else {
-                throw SmartiiError.message("Codex CLI not found. Install with brew install --cask codex, then run codex login and sign in with ChatGPT.")
-            }
+            let env = environment()
+            let executable = try executable().path
             let folder = fm.temporaryDirectory.appendingPathComponent("smartii-codex-\(UUID().uuidString)", isDirectory: true)
             try fm.createDirectory(at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
             defer { try? fm.removeItem(at: folder) }
@@ -48,7 +101,7 @@ enum CodexProvider {
             }
             let status = try run(["login", "status"])
             guard status.0 == 0, status.1.lowercased().contains("chatgpt") else {
-                throw SmartiiError.message("Sign in with ChatGPT using codex login in Terminal. API-key authentication is not supported by this provider.")
+                throw SmartiiError.message("Open Smartii Settings and click Connect with ChatGPT. API-key authentication is not supported by this provider.")
             }
             let answerFile = folder.appendingPathComponent("answer.txt")
             var args = ["exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only", "-c", "approval_policy=\"never\"", "--output-last-message", answerFile.path]

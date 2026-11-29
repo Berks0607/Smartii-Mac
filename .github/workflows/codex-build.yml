@@ -12,6 +12,24 @@ jobs:
       - uses: actions/checkout@v4
       - run: swift --version
       - run: bash Scripts/make-app.sh release
+      - name: Bundle official Codex CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          case "$(uname -m)" in
+            arm64) target=aarch64-apple-darwin ;;
+            x86_64) target=x86_64-apple-darwin ;;
+            *) exit 1 ;;
+          esac
+          mkdir -p build/codex-download
+          gh release download --repo openai/codex --pattern "codex-$target.tar.gz" --dir build/codex-download
+          tar -xzf "build/codex-download/codex-$target.tar.gz" -C build/codex-download
+          cp "build/codex-download/codex-$target" build/Smartii.app/Contents/MacOS/codex
+          chmod +x build/Smartii.app/Contents/MacOS/codex
+          build/Smartii.app/Contents/MacOS/codex --version
+          codesign --force --deep --sign - build/Smartii.app
+          codesign --verify --deep --strict build/Smartii.app
       - name: Package DMG
         run: |
           mkdir -p build/staging

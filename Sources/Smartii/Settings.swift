@@ -553,8 +553,8 @@ final class SettingsWindowController: NSObject {
         // The Gemini recommender note only shows when Gemini is selected.
         let codex = selectedProviderId == "codex"
         keyField.isEnabled = !codex
-        keyField.placeholderString = codex ? "Use codex login in Terminal" : "Paste your API key"
-        getKeyButton.title = codex ? "Setup guide →" : "Get a key →"
+        keyField.placeholderString = codex ? "No API key needed" : "Paste your API key"
+        getKeyButton.title = codex ? "Connect with ChatGPT" : "Get a key →"
         testKeyButton.title = codex ? "Test login" : "Test key"
         recommendBadge.isHidden = (selectedProviderId != "gemini")
         recommendBadge.stringValue = "  Free & fast — recommended  "
@@ -588,6 +588,29 @@ final class SettingsWindowController: NSObject {
     }
 
     @objc private func getKeyTapped() {
+        if selectedProviderId == "codex" {
+            getKeyButton.isEnabled = false
+            testKeyStatus.stringValue = "Connecting… check your browser"
+            testKeyStatus.textColor = Palette.secondary
+            Task { [weak self] in
+                do {
+                    try await CodexProvider.connect()
+                    guard let self else { return }
+                    Settings.shared.providerId = "codex"
+                    Settings.shared.model = ""
+                    self.testKeyStatus.stringValue = "Connected ✓"
+                    self.testKeyStatus.textColor = S.ok
+                    self.getKeyButton.isEnabled = true
+                } catch {
+                    guard let self else { return }
+                    self.testKeyStatus.stringValue = "Connection failed"
+                    self.testKeyStatus.toolTip = error.localizedDescription
+                    self.testKeyStatus.textColor = S.bad
+                    self.getKeyButton.isEnabled = true
+                }
+            }
+            return
+        }
         guard let info = Providers.info(selectedProviderId), let url = URL(string: info.keyURL) else { return }
         NSWorkspace.shared.open(url)
     }

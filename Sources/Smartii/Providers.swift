@@ -137,7 +137,7 @@ enum Providers {
             defaultModel: "auto",
             models: ["auto"],
             keyURL: "https://developers.openai.com/codex/cli",
-            instructions: "Install Codex CLI and run codex login with your ChatGPT account. No API key needed."
+            instructions: "Click Connect with ChatGPT in Settings. Codex is bundled and no API key is needed."
         ),
         ProviderInfo(
             id: "ollama",
