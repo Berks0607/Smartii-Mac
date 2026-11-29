@@ -551,6 +551,11 @@ final class SettingsWindowController: NSObject {
 
     private func updateRecommendBadge() {
         // The Gemini recommender note only shows when Gemini is selected.
+        let codex = selectedProviderId == "codex"
+        keyField.isEnabled = !codex
+        keyField.placeholderString = codex ? "Use codex login in Terminal" : "Paste your API key"
+        getKeyButton.title = codex ? "Setup guide →" : "Get a key →"
+        testKeyButton.title = codex ? "Test login" : "Test key"
         recommendBadge.isHidden = (selectedProviderId != "gemini")
         recommendBadge.stringValue = "  Free & fast — recommended  "
     }
@@ -599,7 +604,7 @@ final class SettingsWindowController: NSObject {
         let id = selectedProviderId
         let key = liveKey()
         let model = selectedModel
-        guard !key.isEmpty else {
+        guard id == "codex" || id == "ollama" || !key.isEmpty else {
             testKeyStatus.stringValue = "Paste a key first"
             testKeyStatus.textColor = S.bad
             return

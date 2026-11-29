@@ -131,6 +131,15 @@ enum Providers {
             instructions: "Paid API key with live web search. Text only — cannot read screenshots."
         ),
         ProviderInfo(
+            id: "codex",
+            label: "ChatGPT / Codex",
+            tier: "subscription",
+            defaultModel: "auto",
+            models: ["auto"],
+            keyURL: "https://developers.openai.com/codex/cli",
+            instructions: "Install Codex CLI and run codex login with your ChatGPT account. No API key needed."
+        ),
+        ProviderInfo(
             id: "ollama",
             label: "Ollama (local)",
             tier: "local",
@@ -166,7 +175,7 @@ enum Providers {
 
     /// Whether a provider runs locally and therefore needs no API key.
     private static func isLocal(_ providerId: String) -> Bool {
-        providerId == "ollama"
+        providerId == "ollama" || providerId == "codex"
     }
 
     /// The key actually sent on the wire. Local providers (Ollama) accept any
@@ -305,6 +314,8 @@ enum Providers {
         }
 
         switch providerId {
+        case "codex":
+            return try await CodexProvider.answer(prompt: prompt, imageDataURL: imageDataURL, model: chosenModel)
         case "gemini":
             return try await callGemini(apiKey: trimmedKey, prompt: prompt, image: image, model: chosenModel)
         case "groq":
@@ -408,6 +419,10 @@ enum Providers {
         }
 
         switch providerId {
+        case "codex":
+            let answer = try await CodexProvider.answer(prompt: prompt, imageDataURL: imageDataURL, model: chosenModel)
+            try Task.checkCancellation()
+            onDelta(answer)
         case "gemini":
             try await streamGemini(apiKey: trimmedKey, prompt: prompt, image: image, model: chosenModel, onDelta: onDelta)
 

@@ -20,7 +20,7 @@ final class Updater {
 
     // MARK: Configuration
 
-    private static let repo = "platret/Smartii-Mac"
+    private static let repo = "Berks0607/Smartii-Mac"
     private static let assetName = "Smartii-mac.zip"
     private var latestURL: URL {
         URL(string: "https://api.github.com/repos/\(Self.repo)/releases/latest")!

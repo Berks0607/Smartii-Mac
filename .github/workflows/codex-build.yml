@@ -1,0 +1,25 @@
+name: Build Smartii Codex DMG
+on:
+  push:
+    branches: [codex-edition]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift --version
+      - run: bash Scripts/make-app.sh release
+      - name: Package DMG
+        run: |
+          mkdir -p build/staging
+          ditto build/Smartii.app build/staging/Smartii.app
+          ln -s /Applications build/staging/Applications
+          hdiutil create -srcfolder build/staging -volname Smartii -format UDZO build/Smartii-Codex.dmg
+          hdiutil verify build/Smartii-Codex.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Smartii-Codex
+          path: build/Smartii-Codex.dmg

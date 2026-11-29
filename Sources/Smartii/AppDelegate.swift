@@ -402,7 +402,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
             // Require an API key for the chosen provider (Ollama runs keyless).
             let key = settings.apiKey(for: providerId) ?? ""
-            if providerId != "ollama" && key.isEmpty {
+            if providerId != "ollama" && providerId != "codex" && key.isEmpty {
                 let label = Providers.info(providerId)?.label ?? providerId
                 bar.showError("No API key set for \(label). Open Settings to add one.")
                 bar.showForAsk()
