@@ -1151,8 +1151,7 @@ final class BarController: NSObject, NSTextFieldDelegate {
         row.addSubview(bubble)
         NSLayoutConstraint.activate([
             bubble.topAnchor.constraint(equalTo: row.topAnchor),
-            bubble.bottomAnchor.constraint(equalTo: row.bottomAnchor),
-            row.widthAnchor.constraint(equalTo: transcriptStack.widthAnchor)
+            bubble.bottomAnchor.constraint(equalTo: row.bottomAnchor)
         ])
         if alignRight {
             bubble.trailingAnchor.constraint(equalTo: row.trailingAnchor).isActive = true
@@ -1352,6 +1351,7 @@ final class BarController: NSObject, NSTextFieldDelegate {
         } else {
             transcriptStack.addArrangedSubview(row)
         }
+        row.widthAnchor.constraint(equalTo: transcriptStack.widthAnchor).isActive = true
         transcript.append(row)
     }
 
@@ -1414,6 +1414,7 @@ final class BarController: NSObject, NSTextFieldDelegate {
         guard thinkingBubble == nil else { return }
         let row = makeThinkingBubble()
         transcriptStack.addArrangedSubview(row)
+        row.widthAnchor.constraint(equalTo: transcriptStack.widthAnchor).isActive = true
         thinkingBubble = row
     }
 

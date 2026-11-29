@@ -30,6 +30,24 @@ jobs:
           build/Smartii.app/Contents/MacOS/codex --version
           codesign --force --deep --sign - build/Smartii.app
           codesign --verify --deep --strict build/Smartii.app
+      - name: Gate installer on runtime smoke test
+        run: |
+          build/Smartii.app/Contents/MacOS/Smartii --smoke-test > /tmp/smartii-smoke.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 60); do
+            if ! kill -0 "$pid" 2>/dev/null; then
+              set +e
+              wait "$pid"
+              result=$?
+              set -e
+              cat /tmp/smartii-smoke.log
+              exit "$result"
+            fi
+            sleep 1
+          done
+          kill "$pid" || true
+          cat /tmp/smartii-smoke.log
+          exit 1
       - name: Package DMG
         run: |
           mkdir -p build/staging
