@@ -549,6 +549,25 @@ final class SettingsWindowController: NSObject {
         }
     }
 
+    private func refreshCodexStatus() {
+        guard selectedProviderId == "codex" else { return }
+        testKeyStatus.stringValue = "Checking ChatGPT login…"
+        testKeyStatus.textColor = Palette.secondary
+        Task { [weak self] in
+            do {
+                let connected = try await CodexProvider.isConnected()
+                guard let self, self.selectedProviderId == "codex", self.getKeyButton.isEnabled else { return }
+                self.testKeyStatus.stringValue = connected ? "Connected ✓" : "Not signed in"
+                self.testKeyStatus.textColor = connected ? S.ok : S.bad
+            } catch {
+                guard let self, self.selectedProviderId == "codex" else { return }
+                self.testKeyStatus.stringValue = "Status unavailable"
+                self.testKeyStatus.toolTip = error.localizedDescription
+                self.testKeyStatus.textColor = S.bad
+            }
+        }
+    }
+
     private func updateRecommendBadge() {
         // The Gemini recommender note only shows when Gemini is selected.
         let codex = selectedProviderId == "codex"
@@ -558,6 +577,7 @@ final class SettingsWindowController: NSObject {
         testKeyButton.title = codex ? "Test login" : "Test key"
         recommendBadge.isHidden = (selectedProviderId != "gemini")
         recommendBadge.stringValue = "  Free & fast — recommended  "
+        refreshCodexStatus()
     }
 
     private func refreshRecorders() {
@@ -603,7 +623,7 @@ final class SettingsWindowController: NSObject {
                     self.getKeyButton.isEnabled = true
                 } catch {
                     guard let self else { return }
-                    self.testKeyStatus.stringValue = "Connection failed"
+                    self.testKeyStatus.stringValue = String(error.localizedDescription.prefix(100))
                     self.testKeyStatus.toolTip = error.localizedDescription
                     self.testKeyStatus.textColor = S.bad
                     self.getKeyButton.isEnabled = true

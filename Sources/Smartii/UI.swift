@@ -518,7 +518,7 @@ final class BarController: NSObject, NSTextFieldDelegate {
     override init() {
         panel = FloatingPanel(
             contentRect: NSRect(x: 0, y: 0, width: panelWidth, height: collapsedHeight),
-            styleMask: [.nonactivatingPanel, .borderless],
+            styleMask: [.borderless],
             backing: .buffered,
             defer: false
         )
@@ -1050,7 +1050,7 @@ final class BarController: NSObject, NSTextFieldDelegate {
         let raw = inputField.currentEditor()?.string
             ?? (liveText.isEmpty ? inputField.stringValue : liveText)
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
+        guard includeScreenshot || !text.isEmpty else { return }
         let display = includeScreenshot ? "📸 \(text)" : text
         appendUserBubble(display)
         // Clear the live field editor, the mirror, and the value.
@@ -1466,7 +1466,7 @@ final class BarController: NSObject, NSTextFieldDelegate {
                               width: panelWidth,
                               height: targetHeight)
 
-        if animated {
+        if false && animated {
             NSAnimationContext.runAnimationGroup { ctx in
                 ctx.duration = 0.24
                 ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
@@ -1481,8 +1481,8 @@ final class BarController: NSObject, NSTextFieldDelegate {
             }
         } else {
             panel.setFrame(newFrame, display: true)
-            effectView.layoutSubtreeIfNeeded()
-            scrollToBottom()
+            effectView.needsLayout = true
+            DispatchQueue.main.async { [weak self] in self?.scrollToBottom() }
         }
     }
 
@@ -1513,7 +1513,6 @@ final class BarController: NSObject, NSTextFieldDelegate {
             return
         }
         guard let screen = NSScreen.main else { return }
-        panel.layoutIfNeeded()
         let visible = screen.visibleFrame
         let size = panel.frame.size
         let x = visible.midX - size.width / 2
@@ -1556,9 +1555,11 @@ final class BarController: NSObject, NSTextFieldDelegate {
     /// Position, bring forward, activate, and focus the input field. Does NOT clear
     /// the transcript — only "new chat" does that.
     func showForAsk() {
+        updateProviderChip()
         positionPanel()
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
+        panel.orderFrontRegardless()
         panel.makeFirstResponder(inputField)
     }
 

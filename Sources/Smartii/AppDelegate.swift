@@ -102,6 +102,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        settingsController.show()
+        return true
+    }
+
     // MARK: - Main menu (enables standard editing shortcuts)
 
     /// An accessory (LSUIElement) app has no application menu, so the standard
@@ -116,6 +121,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mainMenu.addItem(appItem)
         let appMenu = NSMenu()
         appItem.submenu = appMenu
+        let preferences = appMenu.addItem(withTitle: "Settings…", action: #selector(menuSettings), keyEquivalent: ",")
+        preferences.target = self
         appMenu.addItem(withTitle: "Quit Smartii", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
         let editItem = NSMenuItem()
@@ -540,6 +547,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 // Streaming failed — try one normal (non-streaming) request before
                 // surfacing the error, so an SSE-specific hiccup doesn't block the chat.
                 if state.started { self.bar.endStreaming() }
+                if providerId == "codex" {
+                    self.bar.setThinking(false)
+                    self.bar.showError(self.friendlyError(error))
+                    self.streamTask = nil
+                    return
+                }
                 do {
                     try Task.checkCancellation()
                     let answer = try await Providers.call(
