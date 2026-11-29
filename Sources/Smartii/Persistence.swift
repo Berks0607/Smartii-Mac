@@ -79,6 +79,7 @@ public enum HotKeyAction: String, CaseIterable {
     case solve
     case godmode
     case panic
+    case settings
 
     /// Human-readable label used in the settings recorder rows.
     public var title: String {
@@ -87,6 +88,7 @@ public enum HotKeyAction: String, CaseIterable {
         case .solve: return "Solve screen"
         case .godmode: return "Godmode"
         case .panic: return "Panic (hide)"
+        case .settings: return "Settings"
         }
     }
 
@@ -106,6 +108,8 @@ public enum HotKeyAction: String, CaseIterable {
             return (5, CarbonMod.option | CarbonMod.shift)
         case .panic:
             return (7, CarbonMod.option | CarbonMod.shift)
+        case .settings:
+            return (43, CarbonMod.cmd | CarbonMod.shift)
         }
     }
 }

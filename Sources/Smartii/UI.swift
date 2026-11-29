@@ -576,7 +576,8 @@ final class BarController: NSObject, NSTextFieldDelegate {
 
         configurePinButton()
         let newButton = makeIconButton(symbol: "plus", tint: Palette.secondary, action: #selector(newChatTapped))
-        let gearButton = makeIconButton(symbol: "gearshape", tint: Palette.secondary, action: #selector(settingsTapped))
+        let gearButton = makeIconButton(symbol: "gearshape", tint: Palette.text, action: #selector(settingsTapped))
+        gearButton.toolTip = "Settings (Command + Shift + comma)"
         let closeButton = makeIconButton(symbol: "xmark", tint: Palette.secondary, action: #selector(closeTapped))
 
         let topRight = NSStackView(views: [pinButton, newButton, gearButton, closeButton])
@@ -1430,13 +1431,13 @@ final class BarController: NSObject, NSTextFieldDelegate {
     /// bottom edge fixed and growing/shrinking upward (unless the user moved the
     /// panel, in which case we keep its current origin).
     private func applyState(animated: Bool) {
-        topBar.isHidden = !isExpanded
+        topBar.isHidden = false
         transcriptScroll.isHidden = !isExpanded
         // Empty-state chips show only while expanded with no transcript content.
         emptyState.isHidden = !(isExpanded && transcript.isEmpty && thinkingBubble == nil && streamingRow == nil)
         // Collapse the top bar's height too, so the idle panel is purely the pill
         // (otherwise a hidden-but-26pt top bar leaves an empty gap above the input).
-        topBarHeightConstraint.constant = isExpanded ? topBarHeight : 0
+        topBarHeightConstraint.constant = topBarHeight
 
         // Compute the target panel height.
         let targetHeight: CGFloat
@@ -1452,7 +1453,7 @@ final class BarController: NSObject, NSTextFieldDelegate {
         } else {
             targetTranscript = 0
             // Collapsed: top inset + (no top bar) + gap + gap + pill + bottom inset.
-            targetHeight = edgeInset + 6 + 6 + pillHeight + edgeInset
+            targetHeight = edgeInset + topBarHeight + 6 + 6 + pillHeight + edgeInset
         }
 
         transcriptHeightConstraint.constant = targetTranscript

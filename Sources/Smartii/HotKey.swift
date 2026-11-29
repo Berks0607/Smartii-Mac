@@ -62,6 +62,11 @@ final class HotKeyManager {
         entries[id] = Entry(ref: ref, handler: handler)
     }
 
+    func unregisterAll() {
+        for entry in entries.values { UnregisterEventHotKey(entry.ref) }
+        entries.removeAll()
+    }
+
     /// Invoked by the C callback; runs the matching handler on the main thread.
     fileprivate func handle(id: UInt32) {
         guard let entry = entries[id] else { return }

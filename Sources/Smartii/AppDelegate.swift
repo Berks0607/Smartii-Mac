@@ -299,6 +299,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// that value; handlers from a prior generation short-circuit, so only the
     /// most recent bindings act.
     private func registerHotKeys() {
+        HotKeyManager.shared.unregisterAll()
         hotKeyGeneration += 1
         let generation = hotKeyGeneration
         let settings = Settings.shared
@@ -314,6 +315,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // ask — toggle the ask panel.
         bind(.ask) { [weak self] in self?.toggleBar() }
+        bind(.settings) { [weak self] in self?.settingsController.show() }
         // solve — capture the screen and solve it.
         bind(.solve) { [weak self] in self?.solveScreen() }
         // godmode — capture + answer everything on screen.
