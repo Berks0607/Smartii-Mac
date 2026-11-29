@@ -1541,6 +1541,33 @@ final class BarController: NSObject, NSTextFieldDelegate {
         Settings.shared.setPanelFrame(panel.frame)
     }
 
+    // Test the production controls with AppKit target/action dispatch.
+    func runSubmissionSmokeTest() throws {
+        showForAsk()
+        var received: [(String, Bool)] = []
+        let previous = onSubmit
+        defer { onSubmit = previous; hidePanel() }
+        onSubmit = { received.append(($0, $1)) }
+        inputField.stringValue = "Smartii smoke test"
+        inputField.currentEditor()?.string = "Smartii smoke test"
+        sendButton.performClick(nil)
+        guard received.count == 1, received[0].0 == "Smartii smoke test", !received[0].1 else {
+            throw SmartiiError.message("Send target/action did not submit the typed text")
+        }
+        cameraTapped()
+        guard received.count == 2, received[1].1 else {
+            throw SmartiiError.message("Empty screenshot submission did not fire")
+        }
+        inputField.stringValue = "Return test"
+        inputField.currentEditor()?.string = "Return test"
+        inputField.onReturn?()
+        guard received.count == 3, received[2].0 == "Return test", !received[2].1 else {
+            throw SmartiiError.message("Return callback did not submit")
+        }
+        setThinking(true)
+        showAnswer("Simulated answer")
+    }
+
     // MARK: Public API
 
     /// Show or hide the panel, depending on current visibility.

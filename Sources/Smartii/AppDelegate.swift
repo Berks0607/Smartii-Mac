@@ -88,6 +88,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             object: nil
         )
 
+        if CommandLine.arguments.contains("--smoke-test") {
+            DispatchQueue.main.async {
+                do {
+                    try self.bar.runSubmissionSmokeTest()
+                    print("PASS: AppKit launch, Send target/action, Return callback, screenshot submission callback, simulated answer rendering")
+                    fflush(stdout)
+                    exit(0)
+                } catch {
+                    print("FAIL: \(error.localizedDescription)")
+                    fflush(stdout)
+                    exit(1)
+                }
+            }
+            return
+        }
+
         // First launch: show the welcome / onboarding window once.
         welcomeController.onOpenSettings = { [weak self] in
             self?.settingsController.show()
