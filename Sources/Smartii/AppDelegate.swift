@@ -547,7 +547,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let historyQuestion = (text.isEmpty && imageDataURL != nil) ? "📸 Screenshot" : text
 
         // Prepend prior turns as plain text context when conversation memory is on.
-        let prompt = buildPrompt(base: basePrompt, useContext: settings.sendContext)
+        let answerOnly = "Return only the answer to the current request. Do not reproduce, paraphrase or quote the question before answering. Do not include Question: or Answer: labels. For multiple questions, use matching numbers or letters and answer each directly. Keep necessary explanations and calculations."
+        let prompt = buildPrompt(base: basePrompt + "\n\n" + answerOnly, useContext: settings.sendContext)
 
         // Replace any in-flight stream.
         cancelStream()
@@ -659,9 +660,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         memory.append(Turn(role: "user", text: question))
         memory.append(Turn(role: "assistant", text: answer))
 
+        let delivery = AnswerFormatting.answerOnly(answer, question: question)
         // Auto-copy to the clipboard if enabled.
         if mode == .clipboard || (mode.showsChat && Settings.shared.autoCopyAnswer) {
-            AnswerFormatting.copy(answer, format: Settings.shared.clipboardFormat)
+            AnswerFormatting.copy(delivery, format: Settings.shared.clipboardFormat)
         }
 
         // Persistent side effects on every completed answer.
@@ -674,10 +676,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if mode == .clipboard {
             notifyResult("Answer copied to clipboard.")
         } else if mode == .type {
-            if AX.insert(AnswerFormatting.plain(answer), into: target) {
+            if AX.insert(AnswerFormatting.plain(delivery), into: target) {
                 notifyResult("Answer inserted.")
             } else {
-                AnswerFormatting.copy(answer, format: .plain)
+                AnswerFormatting.copy(delivery, format: .plain)
                 notifyResult("Could not insert into the original field. Answer copied to clipboard.")
             }
         }

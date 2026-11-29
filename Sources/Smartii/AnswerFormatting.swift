@@ -60,6 +60,30 @@ enum AnswerFormatting {
         return result
     }
 
+    // Remove an explicit question/answer preamble or an exact repeated typed
+    // question. Never guess which substantive answer paragraphs to discard.
+    static func answerOnly(_ raw: String, question: String) -> String {
+        var result = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !q.isEmpty, result.hasPrefix(q), result.count > q.count {
+            let suffix = result.dropFirst(q.count)
+            if suffix.first?.isNewline == true {
+                result = String(suffix).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+        }
+        let questionLabel = #"(?i)^\s*(?:\*\*)?(?:question|spørgsmål)(?:\*\*)?\s*:(?:\*\*)?"#
+        let answerLabel = #"(?im)^\s*(?:\*\*)?(?:answer|svar)(?:\*\*)?\s*:(?:\*\*)?\s*"#
+        if result.range(of: questionLabel, options: .regularExpression) != nil,
+           let label = result.range(of: answerLabel, options: .regularExpression) {
+            let candidate = String(result[label.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !candidate.isEmpty { result = candidate }
+        } else if let label = result.range(of: answerLabel, options: .regularExpression), label.lowerBound == result.startIndex {
+            let candidate = String(result[label.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !candidate.isEmpty { result = candidate }
+        }
+        return result.isEmpty ? raw : result
+    }
+
     static func plain(_ raw: String) -> String { rich(raw).string }
 
     static func copy(_ raw: String, format: Settings.ClipboardFormat) {
@@ -77,6 +101,11 @@ enum AnswerFormatting {
     }
 
     static func smokeTest() throws {
+        guard answerOnly("**Question:** What is 2+2?\n**Answer:** 4", question: "Screenshot") == "4",
+              answerOnly("What is 2+2?\n4", question: "What is 2+2?") == "4",
+              answerOnly("1. Four\n2. Five", question: "Screenshot") == "1. Four\n2. Five" else {
+            throw SmartiiError.message("Answer-only formatting failed")
+        }
         let fence = String(repeating: String(UnicodeScalar(96)!), count: 3)
         let sample = "# Heading\n**Bold** and *italic*\n- Item\n" + fence + "swift\nlet x = 2 ** 3\n" + fence
         let expected = "Heading\nBold and italic\n- Item\nlet x = 2 ** 3"
