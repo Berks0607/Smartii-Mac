@@ -93,6 +93,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if CommandLine.arguments.contains("--smoke-test") {
             DispatchQueue.main.async {
                 do {
+                    guard let item = self.statusItem, item.isVisible,
+                          item.button?.title == "Smartii",
+                          item.menu?.items.contains(where: { $0.action == #selector(self.menuQuit) }) == true else {
+                        throw SmartiiError.message("Menu bar item or Quit action missing")
+                    }
+                    print("PASS: visible status item and Quit menu action")
                     try self.bar.runSubmissionSmokeTest()
                     try self.runResponseModeSmokeTest()
                     print("PASS: AppKit launch, Send target/action, Return callback, screenshot submission callback, simulated answer rendering")
@@ -168,7 +174,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func setUpStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.button?.image = AppDelegate.makeMenuBarIcon()
+        item.autosaveName = "SmartiiStatusItem"
+        item.isVisible = true
+        item.behavior = []
+        if let button = item.button {
+            button.image = NSImage(systemSymbolName: "bubble.left.and.bubble.right.fill", accessibilityDescription: "Smartii") ?? AppDelegate.makeMenuBarIcon()
+            button.image?.isTemplate = true
+            button.imagePosition = .imageLeading
+            button.title = "Smartii"
+            button.toolTip = "Smartii — Ask, Settings, History and Quit"
+        }
 
         let menu = NSMenu()
         menu.delegate = self
@@ -232,6 +247,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         item.menu = menu
         statusItem = item
+        item.isVisible = true
     }
 
     /// Builds the Smartii robot menu-bar glyph as a template image.
@@ -373,7 +389,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func menuSettings() { settingsController.show() }
     @objc private func menuCheckForUpdates() { Updater.shared.checkAndPrompt() }
     @objc private func menuWelcome() { welcomeController.show() }
-    @objc private func menuQuit() { NSApp.terminate(nil) }
+    @objc private func menuQuit() {
+        cancelStream()
+        NSApp.terminate(nil)
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        cancelStream()
+        HotKeyManager.shared.unregisterAll()
+    }
 
     // MARK: - Flows
 

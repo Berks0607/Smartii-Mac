@@ -281,10 +281,11 @@ final class SettingsWindowController: NSObject {
 
         // History + Save row.
         let historyButton = ghostButton("Open History…", #selector(openHistoryTapped))
+        let quitButton = ghostButton("Quit Smartii", #selector(quitTapped))
         let saveButton = filledButton("Save", #selector(saveTapped))
         statusLabel.font = .systemFont(ofSize: 12)
         statusLabel.textColor = Palette.secondary
-        let saveRow = NSStackView(views: [historyButton, statusLabel, NSView(), saveButton])
+        let saveRow = NSStackView(views: [historyButton, quitButton, statusLabel, NSView(), saveButton])
         saveRow.orientation = .horizontal
         saveRow.alignment = .centerY
         saveRow.spacing = 10
@@ -293,6 +294,7 @@ final class SettingsWindowController: NSObject {
         saveRow.widthAnchor.constraint(equalToConstant: S.contentW).isActive = true
         saveButton.setContentHuggingPriority(.required, for: .horizontal)
         historyButton.setContentHuggingPriority(.required, for: .horizontal)
+        quitButton.setContentHuggingPriority(.required, for: .horizontal)
 
         let stack = NSStackView(views: [
             header,
@@ -733,6 +735,8 @@ final class SettingsWindowController: NSObject {
         historyController = controller
         controller.show()
     }
+
+    @objc private func quitTapped() { NSApp.terminate(nil) }
 
     @objc private func saveTapped() {
         let settings = Settings.shared
