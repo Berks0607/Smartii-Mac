@@ -26,7 +26,9 @@ final class SettingsWindowController: NSObject {
     private let copyCheckbox = NSButton(checkboxWithTitle: "Copy answers to the clipboard", target: nil, action: nil)
     private let soundsCheckbox = NSButton(checkboxWithTitle: "Play sounds", target: nil, action: nil)
     private let contextCheckbox = NSButton(checkboxWithTitle: "Send recent messages for context", target: nil, action: nil)
-    private let godmodeCheckbox = NSButton(checkboxWithTitle: "Godmode types the answer into the focused field", target: nil, action: nil)
+    private let solveResponsePopup = NSPopUpButton()
+    private let godResponsePopup = NSPopUpButton()
+    private let completionCheckbox = NSButton(checkboxWithTitle: "Notify me when a background answer is ready", target: nil, action: nil)
     private let launchCheckbox = NSButton(checkboxWithTitle: "Launch Smartii at login", target: nil, action: nil)
     private let getKeyButton = NSButton()
     private let testKeyButton = NSButton()
@@ -252,12 +254,19 @@ final class SettingsWindowController: NSObject {
         modelPopup.widthAnchor.constraint(equalToConstant: S.contentW).isActive = true
 
         // Checkboxes.
-        for box in [copyCheckbox, soundsCheckbox, contextCheckbox, godmodeCheckbox, launchCheckbox] {
+        for box in [copyCheckbox, soundsCheckbox, contextCheckbox, completionCheckbox, launchCheckbox] {
             box.target = self
             if let cell = box.cell as? NSButtonCell { cell.font = .systemFont(ofSize: 13) }
             box.contentTintColor = Palette.text
         }
         launchCheckbox.action = #selector(launchToggled)
+
+        for popup in [solveResponsePopup, godResponsePopup] {
+            for mode in Settings.ResponseMode.allCases {
+                popup.addItem(withTitle: mode.title)
+                popup.lastItem?.representedObject = mode.rawValue
+            }
+        }
 
         // Permissions card.
         let permissions = buildPermissionsCard()
@@ -292,8 +301,12 @@ final class SettingsWindowController: NSObject {
             copyCheckbox,
             soundsCheckbox,
             contextCheckbox,
-            godmodeCheckbox,
             launchCheckbox,
+            spacer(6),
+            sectionTitle("Response behaviour"),
+            caption("Solve Screen shortcut"), solveResponsePopup,
+            caption("Godmode shortcut"), godResponsePopup,
+            completionCheckbox,
             spacer(6),
             permissions,
             spacer(6),
@@ -522,7 +535,9 @@ final class SettingsWindowController: NSObject {
         copyCheckbox.state = settings.autoCopyAnswer ? .on : .off
         soundsCheckbox.state = settings.soundsEnabled ? .on : .off
         contextCheckbox.state = settings.sendContext ? .on : .off
-        godmodeCheckbox.state = settings.godmodeAutofill ? .on : .off
+        solveResponsePopup.selectItem(withTitle: settings.solveResponseMode.title)
+        godResponsePopup.selectItem(withTitle: settings.godmodeResponseMode.title)
+        completionCheckbox.state = settings.completionNotifications ? .on : .off
         launchCheckbox.state = settings.launchAtLogin ? .on : .off
         statusLabel.stringValue = ""
         testKeyStatus.stringValue = ""
@@ -720,7 +735,9 @@ final class SettingsWindowController: NSObject {
         settings.autoCopyAnswer = (copyCheckbox.state == .on)
         settings.soundsEnabled = (soundsCheckbox.state == .on)
         settings.sendContext = (contextCheckbox.state == .on)
-        settings.godmodeAutofill = (godmodeCheckbox.state == .on)
+        settings.solveResponseMode = Settings.ResponseMode(rawValue: solveResponsePopup.selectedItem?.representedObject as? String ?? "") ?? .clipboard
+        settings.godmodeResponseMode = Settings.ResponseMode(rawValue: godResponsePopup.selectedItem?.representedObject as? String ?? "") ?? .type
+        settings.completionNotifications = completionCheckbox.state == .on
         let key = liveKey()
         if !key.isEmpty { settings.setAPIKey(key, for: id) }
         statusLabel.stringValue = "Saved ✓"

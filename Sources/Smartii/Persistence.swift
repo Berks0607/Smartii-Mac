@@ -231,6 +231,31 @@ final class Settings {
         set { defaults.set(newValue, forKey: Key.godmodeAutofill) }
     }
 
+    enum ResponseMode: String, CaseIterable {
+        case chat, clipboard, type
+        var title: String {
+            switch self {
+            case .chat: return "Show chat panel"
+            case .clipboard: return "Copy answer to clipboard"
+            case .type: return "Insert answer into focused field"
+            }
+        }
+        var showsChat: Bool { self == .chat }
+    }
+
+    var solveResponseMode: ResponseMode {
+        get { ResponseMode(rawValue: defaults.string(forKey: "solveResponseMode") ?? "") ?? .clipboard }
+        set { defaults.set(newValue.rawValue, forKey: "solveResponseMode") }
+    }
+    var godmodeResponseMode: ResponseMode {
+        get { ResponseMode(rawValue: defaults.string(forKey: "godmodeResponseMode") ?? "") ?? .type }
+        set { defaults.set(newValue.rawValue, forKey: "godmodeResponseMode") }
+    }
+    var completionNotifications: Bool {
+        get { defaults.object(forKey: "completionNotifications") == nil || defaults.bool(forKey: "completionNotifications") }
+        set { defaults.set(newValue, forKey: "completionNotifications") }
+    }
+
     // MARK: Panel frame
 
     /// Last-saved panel frame, or nil if never persisted.

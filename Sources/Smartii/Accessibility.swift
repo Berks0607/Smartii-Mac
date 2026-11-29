@@ -13,6 +13,23 @@ enum AX {
         _ = AXIsProcessTrustedWithOptions(options)
     }
 
+    static func focusedElement() -> AXUIElement? {
+        var focused: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(AXUIElementCreateSystemWide(), kAXFocusedUIElementAttribute as CFString, &focused) == .success,
+              let focused, CFGetTypeID(focused) == AXUIElementGetTypeID() else { return nil }
+        return (focused as! AXUIElement)
+    }
+
+    // Insert at the selection only if the original field is still focused.
+    // Never submit or overwrite the entire value.
+    static func insert(_ text: String, into original: AXUIElement?) -> Bool {
+        guard isTrusted, let original, let current = focusedElement(), CFEqual(original, current) else { return false }
+        var role: CFTypeRef?
+        if AXUIElementCopyAttributeValue(current, kAXSubroleAttribute as CFString, &role) == .success,
+           (role as? String) == "AXSecureTextField" { return false }
+        return AXUIElementSetAttributeValue(current, kAXSelectedTextAttribute as CFString, text as CFString) == .success
+    }
+
     /// Sets the value of the system-wide focused UI element to `text`.
     ///
     /// Copies `kAXFocusedUIElementAttribute` from the system-wide element, then

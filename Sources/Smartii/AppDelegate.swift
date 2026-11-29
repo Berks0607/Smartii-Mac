@@ -1,5 +1,7 @@
 import Cocoa
 import Carbon.HIToolbox
+import UserNotifications
+import ApplicationServices
 
 // AppDelegate — the glue of Smartii for Mac.
 //
@@ -92,6 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async {
                 do {
                     try self.bar.runSubmissionSmokeTest()
+                    try self.runResponseModeSmokeTest()
                     print("PASS: AppKit launch, Send target/action, Return callback, screenshot submission callback, simulated answer rendering")
                     fflush(stdout)
                     exit(0)
@@ -102,6 +105,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             }
             return
+        }
+
+        if Settings.shared.completionNotifications {
+            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
         }
 
         // First launch: show the welcome / onboarding window once.
@@ -377,7 +384,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Capture the whole screen and solve it with no typed prompt.
     func solveScreen() {
-        solve(text: "", includeScreenshot: true)
+        solve(text: "", includeScreenshot: true, mode: Settings.shared.solveResponseMode)
     }
 
     /// Capture a user-selected region of the screen and solve it.
@@ -400,7 +407,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Godmode — screenshot the screen and run the verbatim GODMODE prompt.
     func godmode() {
-        solve(text: AppDelegate.godmodePrompt, includeScreenshot: true, isGodmode: true)
+        solve(text: AppDelegate.godmodePrompt, includeScreenshot: true, isGodmode: true, mode: Settings.shared.godmodeResponseMode)
     }
 
     /// Optionally screenshot the screen, then run the streaming solve.
@@ -420,7 +427,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return msg
     }
 
-    func solve(text: String, includeScreenshot: Bool, isGodmode: Bool = false) {
+    private func runResponseModeSmokeTest() throws {
+        let settings = Settings.shared
+        let oldSolve = settings.solveResponseMode
+        let oldGod = settings.godmodeResponseMode
+        let oldNotifications = settings.completionNotifications
+        defer {
+            settings.solveResponseMode = oldSolve
+            settings.godmodeResponseMode = oldGod
+            settings.completionNotifications = oldNotifications
+        }
+        for mode in Settings.ResponseMode.allCases {
+            settings.solveResponseMode = mode
+            settings.godmodeResponseMode = mode
+            guard settings.solveResponseMode == mode, settings.godmodeResponseMode == mode,
+                  mode.showsChat == (mode == .chat) else {
+                throw SmartiiError.message("Response mode persistence failed")
+            }
+        }
+        settings.completionNotifications = false
+        finishAnswer(question: "Smoke test", answer: "Clipboard smoke test", isGodmode: false, mode: .clipboard, target: nil)
+        guard NSPasteboard.general.string(forType: .string) == "Clipboard smoke test" else {
+            throw SmartiiError.message("Clipboard delivery failed")
+        }
+        finishAnswer(question: "Smoke test", answer: "Fallback smoke test", isGodmode: true, mode: .type, target: nil)
+        guard NSPasteboard.general.string(forType: .string) == "Fallback smoke test" else {
+            throw SmartiiError.message("Typing fallback failed")
+        }
+        print("PASS: response mode persistence, chat routing, clipboard delivery, safe typing fallback")
+    }
+
+    private func notifyResult(_ message: String, error: Bool = false) {
+        guard error || Settings.shared.completionNotifications else { return }
+        let center = UNUserNotificationCenter.current()
+        center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+            guard granted else { return }
+            let content = UNMutableNotificationContent()
+            content.title = error ? "Smartii — Error" : "Smartii"
+            content.body = message
+            center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+        }
+    }
+
+    private func reportError(_ message: String, mode: Settings.ResponseMode) {
+        if mode.showsChat { bar.showError(message) }
+        else { notifyResult(message, error: true) }
+    }
+
+    func solve(text: String, includeScreenshot: Bool, isGodmode: Bool = false, mode: Settings.ResponseMode = .chat) {
+        let target = mode == .type && AX.isTrusted ? AX.focusedElement() : nil
         Task { @MainActor in
             let settings = Settings.shared
             let providerId = settings.providerId
@@ -429,9 +484,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let key = settings.apiKey(for: providerId) ?? ""
             if providerId != "ollama" && providerId != "codex" && key.isEmpty {
                 let label = Providers.info(providerId)?.label ?? providerId
-                bar.showError("No API key set for \(label). Open Settings to add one.")
-                bar.showForAsk()
-                settingsController.show()
+                reportError("No API key set for \(label). Open Settings to add one.", mode: mode)
+                if mode.showsChat {
+                    bar.showForAsk()
+                    settingsController.show()
+                }
                 return
             }
 
@@ -444,9 +501,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
                 let img = await Screenshot.captureMainDisplay()
                 guard let img else {
-                    bar.showError("Couldn't capture the screen. Grant Screen Recording "
+                    reportError("Couldn't capture the screen. Grant Screen Recording "
                                   + "permission in System Settings → Privacy & Security → "
-                                  + "Screen Recording, then try again.")
+                                  + "Screen Recording, then try again.", mode: mode)
                     return
                 }
                 imageDataURL = img
@@ -454,7 +511,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
             runSolve(text: text,
                      imageDataURL: imageDataURL,
-                     isGodmode: isGodmode)
+                     isGodmode: isGodmode, mode: mode, target: target)
         }
     }
 
@@ -468,7 +525,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// the transcript reads coherently without extra plumbing here.
     private func runSolve(text: String,
                           imageDataURL: String?,
-                          isGodmode: Bool) {
+                          isGodmode: Bool, mode: Settings.ResponseMode = .chat, target: AXUIElement? = nil) {
         let settings = Settings.shared
         let providerId = settings.providerId
         let apiKey = settings.apiKey(for: providerId) ?? ""
@@ -491,7 +548,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Replace any in-flight stream.
         cancelStream()
 
-        bar.setThinking(true)
+        if mode.showsChat { bar.setThinking(true) }
 
         // MainActor-isolated streaming state, mutated only on the MainActor.
         let state = StreamState()
@@ -528,17 +585,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     try Task.checkCancellation()
                     if !state.started {
                         state.started = true
-                        self.bar.setThinking(false)
-                        self.bar.beginStreaming()
+                        if mode.showsChat { self.bar.setThinking(false) }
+                        if mode.showsChat { self.bar.beginStreaming() }
                     }
                     state.accumulated += delta
-                    self.bar.appendDelta(delta)
+                    if mode.showsChat { self.bar.appendDelta(delta) }
                 }
 
                 // The stream may be cancelled between the last delta and here.
                 try Task.checkCancellation()
 
-                if state.started { self.bar.endStreaming() }
+                if state.started && mode.showsChat { self.bar.endStreaming() }
 
                 if state.accumulated.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     // Streaming produced no visible text — common with reasoning
@@ -547,25 +604,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     let answer = try await Providers.call(
                         providerId: providerId, apiKey: apiKey, prompt: prompt,
                         imageDataURL: imageDataURL, model: model)
-                    self.bar.setThinking(false)
-                    self.bar.showAnswer(answer)
-                    self.finishAnswer(question: historyQuestion, answer: answer, isGodmode: isGodmode)
+                    if mode.showsChat { self.bar.setThinking(false) }
+                    if mode.showsChat { self.bar.showAnswer(answer) }
+                    self.finishAnswer(question: historyQuestion, answer: answer, isGodmode: isGodmode, mode: mode, target: target)
                 } else {
                     self.finishAnswer(question: historyQuestion,
                                       answer: state.accumulated,
-                                      isGodmode: isGodmode)
+                                      isGodmode: isGodmode, mode: mode, target: target)
                 }
             } catch is CancellationError {
                 // User pressed Stop / Panic / started a new request: finalize quietly.
-                if state.started { self.bar.endStreaming() }
-                self.bar.setThinking(false)
+                if state.started && mode.showsChat { self.bar.endStreaming() }
+                if mode.showsChat { self.bar.setThinking(false) }
             } catch {
                 // Streaming failed — try one normal (non-streaming) request before
                 // surfacing the error, so an SSE-specific hiccup doesn't block the chat.
-                if state.started { self.bar.endStreaming() }
+                if state.started && mode.showsChat { self.bar.endStreaming() }
                 if providerId == "codex" {
-                    self.bar.setThinking(false)
-                    self.bar.showError(self.friendlyError(error))
+                    if mode.showsChat { self.bar.setThinking(false) }
+                    self.reportError(self.friendlyError(error), mode: mode)
                     self.streamTask = nil
                     return
                 }
@@ -574,14 +631,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     let answer = try await Providers.call(
                         providerId: providerId, apiKey: apiKey, prompt: prompt,
                         imageDataURL: imageDataURL, model: model)
-                    self.bar.setThinking(false)
-                    self.bar.showAnswer(answer)
-                    self.finishAnswer(question: historyQuestion, answer: answer, isGodmode: isGodmode)
+                    if mode.showsChat { self.bar.setThinking(false) }
+                    if mode.showsChat { self.bar.showAnswer(answer) }
+                    self.finishAnswer(question: historyQuestion, answer: answer, isGodmode: isGodmode, mode: mode, target: target)
                 } catch is CancellationError {
-                    self.bar.setThinking(false)
+                    if mode.showsChat { self.bar.setThinking(false) }
                 } catch let fallbackError {
-                    self.bar.setThinking(false)
-                    self.bar.showError(self.friendlyError(fallbackError))
+                    if mode.showsChat { self.bar.setThinking(false) }
+                    self.reportError(self.friendlyError(fallbackError), mode: mode)
                 }
             }
             self.streamTask = nil
@@ -590,7 +647,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Records the completed answer: memory, auto-copy, history, streak, sound,
     /// and (for Godmode) optional autofill into the focused field.
-    private func finishAnswer(question: String, answer: String, isGodmode: Bool) {
+    private func finishAnswer(question: String, answer: String, isGodmode: Bool, mode: Settings.ResponseMode, target: AXUIElement?) {
         let trimmed = answer.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
 
@@ -599,7 +656,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         memory.append(Turn(role: "assistant", text: answer))
 
         // Auto-copy to the clipboard if enabled.
-        if Settings.shared.autoCopyAnswer {
+        if mode == .clipboard || (mode.showsChat && Settings.shared.autoCopyAnswer) {
             let pasteboard = NSPasteboard.general
             pasteboard.clearContents()
             pasteboard.setString(answer, forType: .string)
@@ -612,8 +669,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Godmode autofill: type the answer into the focused field when enabled
         // and we're trusted for the Accessibility API.
-        if isGodmode && Settings.shared.godmodeAutofill && AX.isTrusted {
-            _ = AX.fillFocusedField(answer)
+        if mode == .clipboard {
+            notifyResult("Answer copied to clipboard.")
+        } else if mode == .type {
+            if AX.insert(answer, into: target) {
+                notifyResult("Answer inserted.")
+            } else {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(answer, forType: .string)
+                notifyResult("Could not insert into the original field. Answer copied to clipboard.")
+            }
         }
     }
 
