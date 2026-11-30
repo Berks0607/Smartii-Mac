@@ -601,8 +601,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         For mathematical content, use Microsoft Word UnicodeMath linear equation syntax. Put each complete formula or calculation on a separate line, wrapped in a single pair of inline-code backticks to preserve its exact syntax. Do not use LaTeX commands or dollar delimiters. Use grouped fractions (a+b)/(c+d), grouped subscripts r_(FR), powers π^e or (1+r)^n, actual Unicode Greek letters and symbols such as ·, ≈, ≤, ≥, √(x), ∑. Preserve decimal commas when appropriate for Danish. Keep ordinary prose and standalone numbers in normal text. Show the formula, substituted values and result on separate equation lines when useful. Never add decorative Markdown inside an equation.
         """ : ""
-        let reference = settings.referenceEnabled ? ReferenceLibrary.shared.context(query: text, screenshot: imageDataURL != nil) : ""
-        let currentRequest = basePrompt + "\n\n" + answerOnly + selectionRule + mathRule + reference
+        let reference = settings.referenceEnabled ? ReferenceLibrary.shared.context(query: text + "\n" + ReferenceLibrary.screenshotText(imageDataURL), screenshot: imageDataURL != nil) : ""
+        let visualMathRule = imageDataURL == nil ? "" : """
+
+        Inspect mathematical notation directly in the screenshot, including stacked fractions, roots, indices, powers, matrices and summation limits. Reconstruct the intended expression from its two-dimensional layout rather than relying on OCR text alone. Before solving, internally compare the reconstructed expression against the image. Preserve grouping and signs. If a necessary symbol is unreadable, state the uncertainty rather than inventing it. Use the requested equation output format.
+        """
+        let currentRequest = basePrompt + "\n\n" + answerOnly + selectionRule + mathRule + visualMathRule + reference
         let prompt: String
         if imageDataURL != nil {
             prompt = screenshotPrompt(currentRequest: currentRequest, useContext: settings.sendContext)

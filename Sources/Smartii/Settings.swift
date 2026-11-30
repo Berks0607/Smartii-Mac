@@ -326,7 +326,7 @@ final class SettingsWindowController: NSObject {
         ])
         referenceStatus.font = .systemFont(ofSize: 12)
         referenceStatus.textColor = Palette.secondary
-        let referenceNote = NSTextField(wrappingLabelWithString: "Files stay on this Mac. Relevant extracted text is sent to the selected AI provider. Only add documents you are allowed to share.")
+        let referenceNote = NSTextField(wrappingLabelWithString: "Files are indexed locally, including scanned PDF text and common Word equations. Screenshot text is used to retrieve relevant excerpts, which are sent to the selected AI provider. Only add documents you are allowed to share.")
         referenceNote.preferredMaxLayoutWidth = S.contentW
         referenceNote.font = .systemFont(ofSize: 11)
         referenceNote.textColor = Palette.secondary
