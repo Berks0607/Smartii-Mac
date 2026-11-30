@@ -101,6 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     print("PASS: visible status item and Quit menu action")
                     try self.bar.runSubmissionSmokeTest()
                     try self.runResponseModeSmokeTest()
+                    try ReferenceLibrary.smokeTest()
                     print("PASS: AppKit launch, Send target/action, Return callback, screenshot submission callback, simulated answer rendering")
                     fflush(stdout)
                     exit(0)
@@ -600,7 +601,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         For mathematical content, use Microsoft Word UnicodeMath linear equation syntax. Put each complete formula or calculation on a separate line, wrapped in a single pair of inline-code backticks to preserve its exact syntax. Do not use LaTeX commands or dollar delimiters. Use grouped fractions (a+b)/(c+d), grouped subscripts r_(FR), powers π^e or (1+r)^n, actual Unicode Greek letters and symbols such as ·, ≈, ≤, ≥, √(x), ∑. Preserve decimal commas when appropriate for Danish. Keep ordinary prose and standalone numbers in normal text. Show the formula, substituted values and result on separate equation lines when useful. Never add decorative Markdown inside an equation.
         """ : ""
-        let currentRequest = basePrompt + "\n\n" + answerOnly + selectionRule + mathRule
+        let reference = settings.referenceEnabled ? ReferenceLibrary.shared.context(query: text, screenshot: imageDataURL != nil) : ""
+        let currentRequest = basePrompt + "\n\n" + answerOnly + selectionRule + mathRule + reference
         let prompt: String
         if imageDataURL != nil {
             prompt = screenshotPrompt(currentRequest: currentRequest, useContext: settings.sendContext)
@@ -734,7 +736,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if mode == .clipboard {
             notifyResult("Answer copied to clipboard.")
         } else if mode == .type {
-            if AX.insert(AnswerFormatting.plain(delivery), into: target) {
+            let clean = AnswerFormatting.plain(delivery)
+            AnswerFormatting.copy(delivery, format: .plain)
+            if AX.pasteIntoOriginal(target) || AX.insert(clean, into: target) {
                 notifyResult("Answer inserted.")
             } else {
                 AnswerFormatting.copy(delivery, format: .plain)

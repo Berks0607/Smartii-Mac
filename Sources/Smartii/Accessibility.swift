@@ -30,6 +30,22 @@ enum AX {
         return AXUIElementSetAttributeValue(current, kAXSelectedTextAttribute as CFString, text as CFString) == .success
     }
 
+    // Paste at the current caret only if the original accessible element remains
+    // focused. Do not send Return or switch applications.
+    static func pasteIntoOriginal(_ original: AXUIElement?) -> Bool {
+        guard isTrusted, let original, let current = focusedElement(), CFEqual(original, current) else { return false }
+        var role: CFTypeRef?
+        if AXUIElementCopyAttributeValue(current, kAXSubroleAttribute as CFString, &role) == .success,
+           (role as? String) == "AXSecureTextField" { return false }
+        guard let down = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: true),
+              let up = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: false) else { return false }
+        down.flags = .maskCommand
+        up.flags = .maskCommand
+        down.post(tap: .cghidEventTap)
+        up.post(tap: .cghidEventTap)
+        return true
+    }
+
     /// Sets the value of the system-wide focused UI element to `text`.
     ///
     /// Copies `kAXFocusedUIElementAttribute` from the system-wide element, then

@@ -1,4 +1,5 @@
 import Cocoa
+import UniformTypeIdentifiers
 import QuartzCore
 import Carbon.HIToolbox
 
@@ -26,6 +27,9 @@ final class SettingsWindowController: NSObject {
     private let copyCheckbox = NSButton(checkboxWithTitle: "Copy answers to the clipboard", target: nil, action: nil)
     private let soundsCheckbox = NSButton(checkboxWithTitle: "Play sounds", target: nil, action: nil)
     private let contextCheckbox = NSButton(checkboxWithTitle: "Send recent messages for context", target: nil, action: nil)
+    private let referenceCheckbox = NSButton(checkboxWithTitle: "Use relevant reference files", target: nil, action: nil)
+    private let referenceStatus = NSTextField(labelWithString: "")
+    private let referenceDrop = ReferenceDropView()
     private let wordMathCheckbox = NSButton(checkboxWithTitle: "Word / WordMat compatible equations (UnicodeMath)", target: nil, action: nil)
     private let clipboardFormatPopup = NSPopUpButton()
     private let solveResponsePopup = NSPopUpButton()
@@ -256,7 +260,7 @@ final class SettingsWindowController: NSObject {
         modelPopup.widthAnchor.constraint(equalToConstant: S.contentW).isActive = true
 
         // Checkboxes.
-        for box in [copyCheckbox, soundsCheckbox, contextCheckbox, completionCheckbox, launchCheckbox, wordMathCheckbox] {
+        for box in [copyCheckbox, soundsCheckbox, contextCheckbox, completionCheckbox, launchCheckbox, wordMathCheckbox, referenceCheckbox] {
             box.target = self
             if let cell = box.cell as? NSButtonCell { cell.font = .systemFont(ofSize: 13) }
             box.contentTintColor = Palette.text
@@ -309,8 +313,23 @@ final class SettingsWindowController: NSObject {
         wordMathInstructions.maximumNumberOfLines = 0
         wordMathInstructions.preferredMaxLayoutWidth = S.contentW
         wordMathInstructions.translatesAutoresizingMaskIntoConstraints = false
-        wordMathInstructions.widthAnchor.constraint(equalToConstant: S.contentW).isActive = true
+        wordMathInstructions.setContentHuggingPriority(.defaultLow, for: .horizontal)
         wordMathInstructions.setContentCompressionResistancePriority(.required, for: .vertical)
+
+        referenceDrop.onDrop = { [weak self] urls in self?.importReferences(urls) }
+        referenceDrop.translatesAutoresizingMaskIntoConstraints = false
+        referenceDrop.widthAnchor.constraint(equalToConstant: S.contentW).isActive = true
+        referenceDrop.heightAnchor.constraint(equalToConstant: 54).isActive = true
+        let referenceButtons = NSStackView(views: [
+            ghostButton("Add files…", #selector(addReferences)),
+            ghostButton("Manage files…", #selector(manageReferences))
+        ])
+        referenceStatus.font = .systemFont(ofSize: 12)
+        referenceStatus.textColor = Palette.secondary
+        let referenceNote = NSTextField(wrappingLabelWithString: "Files stay on this Mac. Relevant extracted text is sent to the selected AI provider. Only add documents you are allowed to share.")
+        referenceNote.preferredMaxLayoutWidth = S.contentW
+        referenceNote.font = .systemFont(ofSize: 11)
+        referenceNote.textColor = Palette.secondary
 
         let stack = NSStackView(views: [
             header,
@@ -333,6 +352,13 @@ final class SettingsWindowController: NSObject {
             caption("Clipboard format (typing always uses plain text)"), clipboardFormatPopup,
             wordMathCheckbox,
             wordMathInstructions,
+            spacer(6),
+            sectionTitle("Reference Library"),
+            referenceCheckbox,
+            referenceDrop,
+            referenceButtons,
+            referenceStatus,
+            referenceNote,
             spacer(6),
             permissions,
             spacer(6),
@@ -566,6 +592,8 @@ final class SettingsWindowController: NSObject {
         completionCheckbox.state = settings.completionNotifications ? .on : .off
         clipboardFormatPopup.selectItem(withTitle: settings.clipboardFormat.title)
         wordMathCheckbox.state = settings.wordMathFormat ? .on : .off
+        referenceCheckbox.state = settings.referenceEnabled ? .on : .off
+        refreshReferenceStatus()
         launchCheckbox.state = settings.launchAtLogin ? .on : .off
         statusLabel.stringValue = ""
         testKeyStatus.stringValue = ""
@@ -757,6 +785,45 @@ final class SettingsWindowController: NSObject {
 
     @objc private func quitTapped() { NSApp.terminate(nil) }
 
+    private func refreshReferenceStatus() {
+        referenceStatus.stringValue = "\(ReferenceLibrary.shared.count) indexed files"
+    }
+
+    private func importReferences(_ urls: [URL]) {
+        referenceStatus.stringValue = "Indexing…"
+        Task { [weak self] in
+            let failures = await ReferenceLibrary.shared.add(urls)
+            guard let self else { return }
+            self.refreshReferenceStatus()
+            if !failures.isEmpty {
+                self.referenceStatus.stringValue += " · " + failures.joined(separator: "; ")
+            }
+        }
+    }
+
+    @objc private func addReferences() {
+        let picker = NSOpenPanel()
+        picker.allowsMultipleSelection = true
+        picker.canChooseDirectories = false
+        picker.allowedContentTypes = [.pdf, .plainText, .init(filenameExtension: "docx")!, .init(filenameExtension: "doc")!]
+        if picker.runModal() == .OK { importReferences(picker.urls) }
+    }
+
+    @objc private func manageReferences() {
+        let alert = NSAlert()
+        alert.messageText = "Reference files"
+        alert.informativeText = "Select a file to remove from the local library."
+        let popup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 320, height: 28))
+        for name in ReferenceLibrary.shared.names { popup.addItem(withTitle: name) }
+        alert.accessoryView = popup
+        alert.addButton(withTitle: "Done")
+        alert.addButton(withTitle: "Remove selected")
+        if alert.runModal() == .alertSecondButtonReturn, let name = popup.selectedItem?.title {
+            ReferenceLibrary.shared.remove(name)
+            refreshReferenceStatus()
+        }
+    }
+
     @objc private func saveTapped() {
         let settings = Settings.shared
         let id = selectedProviderId
@@ -769,6 +836,7 @@ final class SettingsWindowController: NSObject {
         settings.godmodeResponseMode = Settings.ResponseMode(rawValue: godResponsePopup.selectedItem?.representedObject as? String ?? "") ?? .type
         settings.completionNotifications = completionCheckbox.state == .on
         settings.wordMathFormat = wordMathCheckbox.state == .on
+        settings.referenceEnabled = referenceCheckbox.state == .on
         settings.clipboardFormat = Settings.ClipboardFormat(rawValue: clipboardFormatPopup.selectedItem?.representedObject as? String ?? "") ?? .plain
         let key = liveKey()
         if !key.isEmpty { settings.setAPIKey(key, for: id) }

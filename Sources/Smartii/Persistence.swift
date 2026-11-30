@@ -277,6 +277,11 @@ final class Settings {
         set { defaults.set(newValue, forKey: "wordMathFormat") }
     }
 
+    var referenceEnabled: Bool {
+        get { defaults.object(forKey: "referenceEnabled") == nil || defaults.bool(forKey: "referenceEnabled") }
+        set { defaults.set(newValue, forKey: "referenceEnabled") }
+    }
+
     // MARK: Panel frame
 
     /// Last-saved panel frame, or nil if never persisted.
