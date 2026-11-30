@@ -26,6 +26,7 @@ final class SettingsWindowController: NSObject {
     private let copyCheckbox = NSButton(checkboxWithTitle: "Copy answers to the clipboard", target: nil, action: nil)
     private let soundsCheckbox = NSButton(checkboxWithTitle: "Play sounds", target: nil, action: nil)
     private let contextCheckbox = NSButton(checkboxWithTitle: "Send recent messages for context", target: nil, action: nil)
+    private let wordMathCheckbox = NSButton(checkboxWithTitle: "Word / WordMat compatible equations (UnicodeMath)", target: nil, action: nil)
     private let clipboardFormatPopup = NSPopUpButton()
     private let solveResponsePopup = NSPopUpButton()
     private let godResponsePopup = NSPopUpButton()
@@ -255,7 +256,7 @@ final class SettingsWindowController: NSObject {
         modelPopup.widthAnchor.constraint(equalToConstant: S.contentW).isActive = true
 
         // Checkboxes.
-        for box in [copyCheckbox, soundsCheckbox, contextCheckbox, completionCheckbox, launchCheckbox] {
+        for box in [copyCheckbox, soundsCheckbox, contextCheckbox, completionCheckbox, launchCheckbox, wordMathCheckbox] {
             box.target = self
             if let cell = box.cell as? NSButtonCell { cell.font = .systemFont(ofSize: 13) }
             box.contentTintColor = Palette.text
@@ -315,6 +316,7 @@ final class SettingsWindowController: NSObject {
             caption("Godmode shortcut"), godResponsePopup,
             completionCheckbox,
             caption("Clipboard format (typing always uses plain text)"), clipboardFormatPopup,
+            wordMathCheckbox,
             spacer(6),
             permissions,
             spacer(6),
@@ -547,6 +549,7 @@ final class SettingsWindowController: NSObject {
         godResponsePopup.selectItem(withTitle: settings.godmodeResponseMode.title)
         completionCheckbox.state = settings.completionNotifications ? .on : .off
         clipboardFormatPopup.selectItem(withTitle: settings.clipboardFormat.title)
+        wordMathCheckbox.state = settings.wordMathFormat ? .on : .off
         launchCheckbox.state = settings.launchAtLogin ? .on : .off
         statusLabel.stringValue = ""
         testKeyStatus.stringValue = ""
@@ -749,6 +752,7 @@ final class SettingsWindowController: NSObject {
         settings.solveResponseMode = Settings.ResponseMode(rawValue: solveResponsePopup.selectedItem?.representedObject as? String ?? "") ?? .clipboard
         settings.godmodeResponseMode = Settings.ResponseMode(rawValue: godResponsePopup.selectedItem?.representedObject as? String ?? "") ?? .type
         settings.completionNotifications = completionCheckbox.state == .on
+        settings.wordMathFormat = wordMathCheckbox.state == .on
         settings.clipboardFormat = Settings.ClipboardFormat(rawValue: clipboardFormatPopup.selectedItem?.representedObject as? String ?? "") ?? .plain
         let key = liveKey()
         if !key.isEmpty { settings.setAPIKey(key, for: id) }

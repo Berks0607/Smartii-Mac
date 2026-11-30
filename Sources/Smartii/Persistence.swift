@@ -272,6 +272,11 @@ final class Settings {
         set { defaults.set(newValue.rawValue, forKey: "clipboardFormat") }
     }
 
+    var wordMathFormat: Bool {
+        get { defaults.object(forKey: "wordMathFormat") == nil || defaults.bool(forKey: "wordMathFormat") }
+        set { defaults.set(newValue, forKey: "wordMathFormat") }
+    }
+
     // MARK: Panel frame
 
     /// Last-saved panel frame, or nil if never persisted.

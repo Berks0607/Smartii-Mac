@@ -457,11 +457,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let oldGod = settings.godmodeResponseMode
         let oldNotifications = settings.completionNotifications
         let oldFormat = settings.clipboardFormat
+        let oldMath = settings.wordMathFormat
         defer {
             settings.solveResponseMode = oldSolve
             settings.godmodeResponseMode = oldGod
             settings.completionNotifications = oldNotifications
             settings.clipboardFormat = oldFormat
+            settings.wordMathFormat = oldMath
         }
         for mode in Settings.ResponseMode.allCases {
             settings.solveResponseMode = mode
@@ -482,6 +484,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             throw SmartiiError.message("Typing fallback failed")
         }
         try AnswerFormatting.smokeTest()
+        settings.wordMathFormat = true
+        guard settings.wordMathFormat else { throw SmartiiError.message("Word math setting failed") }
+        settings.wordMathFormat = false
+        guard !settings.wordMathFormat else { throw SmartiiError.message("Word math setting failed") }
+        print("PASS: Word equation setting persistence")
         let oldMemory = memory
         defer { memory = oldMemory }
         memory = [Turn(role: "user", text: "Earlier question"), Turn(role: "assistant", text: "Earlier result")]
@@ -589,7 +596,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         Screenshot selection priority: If a question is visibly highlighted, selected, or clearly marked by the user, answer only that question (including its associated answer choices or necessary context). Ignore other unselected questions. If multiple questions are explicitly selected, answer only those selected. Do not mistake ordinary colored headings, formatting, or highlighted answer choices for a user-selected question. If no question is clearly selected, follow the original request. Never repeat the question in the answer.
         """
-        let currentRequest = basePrompt + "\n\n" + answerOnly + selectionRule
+        let mathRule = settings.wordMathFormat ? """
+
+        For mathematical content, use Microsoft Word UnicodeMath linear equation syntax. Put each complete formula or calculation on a separate line, wrapped in a single pair of inline-code backticks to preserve its exact syntax. Do not use LaTeX commands or dollar delimiters. Use grouped fractions (a+b)/(c+d), grouped subscripts r_(FR), powers π^e or (1+r)^n, actual Unicode Greek letters and symbols such as ·, ≈, ≤, ≥, √(x), ∑. Preserve decimal commas when appropriate for Danish. Keep ordinary prose and standalone numbers in normal text. Show the formula, substituted values and result on separate equation lines when useful. Never add decorative Markdown inside an equation.
+        """ : ""
+        let currentRequest = basePrompt + "\n\n" + answerOnly + selectionRule + mathRule
         let prompt: String
         if imageDataURL != nil {
             prompt = screenshotPrompt(currentRequest: currentRequest, useContext: settings.sendContext)

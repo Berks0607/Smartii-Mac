@@ -101,6 +101,15 @@ enum AnswerFormatting {
     }
 
     static func smokeTest() throws {
+        let tick = String(UnicodeScalar(96)!)
+        let formula = "r_(FR)=(1+0,017)/(1+0,008)-1≈0,8929%"
+        guard plain(tick + formula + tick) == formula else {
+            throw SmartiiError.message("UnicodeMath equation changed during clipboard formatting")
+        }
+        let power = "PV=FV/(1+r)^n"
+        guard plain(tick + power + tick) == power else {
+            throw SmartiiError.message("Word equation power changed during formatting")
+        }
         guard answerOnly("**Question:** What is 2+2?\n**Answer:** 4", question: "Screenshot") == "4",
               answerOnly("What is 2+2?\n4", question: "What is 2+2?") == "4",
               answerOnly("1. Four\n2. Five", question: "Screenshot") == "1. Four\n2. Five" else {
