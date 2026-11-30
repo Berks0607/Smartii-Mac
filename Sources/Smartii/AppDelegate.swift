@@ -572,7 +572,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Prepend prior turns as plain text context when conversation memory is on.
         let answerOnly = "Return only the answer to the current request. Do not reproduce, paraphrase or quote the question before answering. Do not include Question: or Answer: labels. For multiple questions, use matching numbers or letters and answer each directly. Keep necessary explanations and calculations."
-        let prompt = buildPrompt(base: basePrompt + "\n\n" + answerOnly, useContext: settings.sendContext)
+        let selectionRule = imageDataURL == nil ? "" : """
+
+        Screenshot selection priority: If a question is visibly highlighted, selected, or clearly marked by the user, answer only that question (including its associated answer choices or necessary context). Ignore other unselected questions. If multiple questions are explicitly selected, answer only those selected. Do not mistake ordinary colored headings, formatting, or highlighted answer choices for a user-selected question. If no question is clearly selected, follow the original request. Never repeat the question in the answer.
+        """
+        let prompt = buildPrompt(base: basePrompt + "\n\n" + answerOnly + selectionRule, useContext: imageDataURL == nil && settings.sendContext)
 
         // Replace any in-flight stream.
         cancelStream()
