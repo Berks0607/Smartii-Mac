@@ -599,7 +599,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         """
         let mathRule = settings.wordMathFormat ? """
 
-        For mathematical content, use Microsoft Word UnicodeMath linear equation syntax. Put each complete formula or calculation on a separate line, wrapped in a single pair of inline-code backticks to preserve its exact syntax. Do not use LaTeX commands or dollar delimiters. Use grouped fractions (a+b)/(c+d), grouped subscripts r_(FR), powers π^e or (1+r)^n, actual Unicode Greek letters and symbols such as ·, ≈, ≤, ≥, √(x), ∑. Preserve decimal commas when appropriate for Danish. Keep ordinary prose and standalone numbers in normal text. Show the formula, substituted values and result on separate equation lines when useful. Never add decorative Markdown inside an equation.
+        For mathematical content, use Microsoft Word UnicodeMath linear equation syntax. Put each complete formula or calculation on a separate line, wrapped in a single pair of inline-code backticks to preserve its exact syntax. Do not use LaTeX commands or dollar delimiters. Use grouped fractions (a+b)/(c+d), and wrap the complete denominator when it contains a power, e.g. FV/((1+r)^n). For sums use ∑_(t=1)^(n) (CF_t/((1+r)^t)). Use explicit parentheses around the full numerator and denominator, grouped subscripts r_(FR), powers π^e or (1+r)^n, actual Unicode Greek letters and symbols such as ·, ≈, ≤, ≥, √(x), ∑. Preserve decimal commas when appropriate for Danish. Keep ordinary prose and standalone numbers in normal text. Show the formula, substituted values and result on separate equation lines when useful. Never add decorative Markdown inside an equation.
         """ : ""
         let reference = settings.referenceEnabled ? ReferenceLibrary.shared.context(query: text + "\n" + ReferenceLibrary.screenshotText(imageDataURL), screenshot: imageDataURL != nil) : ""
         let visualMathRule = imageDataURL == nil ? "" : """
@@ -741,9 +741,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             notifyResult("Answer copied to clipboard.")
         } else if mode == .type {
             let clean = AnswerFormatting.plain(delivery)
-            AnswerFormatting.copy(delivery, format: .plain)
+            AnswerFormatting.copy(delivery, format: .plain, nativeMath: NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.microsoft.Word")
             if AX.pasteIntoOriginal(target) || AX.insert(clean, into: target) {
-                notifyResult("Answer inserted.")
+                notifyResult("Answer insertion requested.")
             } else {
                 AnswerFormatting.copy(delivery, format: .plain)
                 notifyResult("Could not insert into the original field. Answer copied to clipboard.")

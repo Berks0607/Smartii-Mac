@@ -86,7 +86,7 @@ enum AnswerFormatting {
 
     static func plain(_ raw: String) -> String { rich(raw).string }
 
-    static func copy(_ raw: String, format: Settings.ClipboardFormat) {
+    static func copy(_ raw: String, format: Settings.ClipboardFormat, nativeMath: Bool = true) {
         let pb = NSPasteboard.general
         pb.clearContents()
         if format == .markdown {
@@ -95,12 +95,17 @@ enum AnswerFormatting {
         }
         let rendered = rich(raw)
         pb.setString(rendered.string, forType: .string)
+        if nativeMath && Settings.shared.wordMathFormat, let data = NativeWordMath.rtf(raw) {
+            pb.setData(data, forType: .rtf)
+            return
+        }
         if format == .rich, let data = try? rendered.data(from: NSRange(location: 0, length: rendered.length), documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf]) {
             pb.setData(data, forType: .rtf)
         }
     }
 
     static func smokeTest() throws {
+        try NativeWordMath.smokeTest()
         let tick = String(UnicodeScalar(96)!)
         let formula = "r_(FR)=(1+0,017)/(1+0,008)-1≈0,8929%"
         guard plain(tick + formula + tick) == formula else {

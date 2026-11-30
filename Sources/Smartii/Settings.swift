@@ -30,7 +30,7 @@ final class SettingsWindowController: NSObject {
     private let referenceCheckbox = NSButton(checkboxWithTitle: "Use relevant reference files", target: nil, action: nil)
     private let referenceStatus = NSTextField(labelWithString: "")
     private let referenceDrop = ReferenceDropView()
-    private let wordMathCheckbox = NSButton(checkboxWithTitle: "Word / WordMat compatible equations (UnicodeMath)", target: nil, action: nil)
+    private let wordMathCheckbox = NSButton(checkboxWithTitle: "Word / WordMat equations (structured RTF + linear fallback)", target: nil, action: nil)
     private let clipboardFormatPopup = NSPopUpButton()
     private let solveResponsePopup = NSPopUpButton()
     private let godResponsePopup = NSPopUpButton()
@@ -302,11 +302,9 @@ final class SettingsWindowController: NSObject {
         quitButton.setContentHuggingPriority(.required, for: .horizontal)
 
         let wordMathInstructions = NSTextField(wrappingLabelWithString: """
-        Sådan indsætter du formler i Word:
-        1. Indsæt svaret som normalt.
-        2. Markér den ønskede formel.
-        3. Vælg Indsæt → Ligning.
-        4. Vælg UnicodeMath og konvertér til Professionel, hvis nødvendigt.
+        Indsæt svaret i Word med Cmd+V (behold kildeformatering).
+        Smartii forsøger at indsætte strukturerede ligninger.
+        Hvis Word kun indsætter tekst, markér formlen, vælg Indsæt → Ligning og konvertér UnicodeMath til Professionel.
         """)
         wordMathInstructions.font = .systemFont(ofSize: 12)
         wordMathInstructions.textColor = Palette.secondary
