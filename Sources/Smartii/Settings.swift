@@ -297,6 +297,21 @@ final class SettingsWindowController: NSObject {
         historyButton.setContentHuggingPriority(.required, for: .horizontal)
         quitButton.setContentHuggingPriority(.required, for: .horizontal)
 
+        let wordMathInstructions = NSTextField(wrappingLabelWithString: """
+        Sådan indsætter du formler i Word:
+        1. Indsæt svaret som normalt.
+        2. Markér den ønskede formel.
+        3. Vælg Indsæt → Ligning.
+        4. Vælg UnicodeMath og konvertér til Professionel, hvis nødvendigt.
+        """)
+        wordMathInstructions.font = .systemFont(ofSize: 12)
+        wordMathInstructions.textColor = Palette.secondary
+        wordMathInstructions.maximumNumberOfLines = 0
+        wordMathInstructions.preferredMaxLayoutWidth = S.contentW
+        wordMathInstructions.translatesAutoresizingMaskIntoConstraints = false
+        wordMathInstructions.widthAnchor.constraint(equalToConstant: S.contentW).isActive = true
+        wordMathInstructions.setContentCompressionResistancePriority(.required, for: .vertical)
+
         let stack = NSStackView(views: [
             header,
             subtitle,
@@ -317,6 +332,7 @@ final class SettingsWindowController: NSObject {
             completionCheckbox,
             caption("Clipboard format (typing always uses plain text)"), clipboardFormatPopup,
             wordMathCheckbox,
+            wordMathInstructions,
             spacer(6),
             permissions,
             spacer(6),
