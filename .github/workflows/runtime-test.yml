@@ -7,8 +7,8 @@ permissions:
   contents: read
 jobs:
   smoke:
-    runs-on: macos-15
-    timeout-minutes: 10
+    runs-on: macos-14
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Compile app (capture diagnostics)
