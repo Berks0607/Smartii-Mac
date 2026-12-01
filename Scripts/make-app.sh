@@ -11,10 +11,14 @@ cd "$ROOT_DIR"
 CONFIG="${1:-release}"
 
 # Compile the executable target.
-swift build -c "$CONFIG"
+BUILD_ARGS=(-c "$CONFIG")
+if [[ "${SMARTII_UNIVERSAL:-0}" == "1" ]]; then
+    BUILD_ARGS+=(--arch arm64 --arch x86_64)
+fi
+swift build "${BUILD_ARGS[@]}"
 
 # Locate the built binary.
-BIN="$(swift build -c "$CONFIG" --show-bin-path)/Smartii"
+BIN="$(swift build "${BUILD_ARGS[@]}" --show-bin-path)/Smartii"
 if [[ ! -f "$BIN" ]]; then
 	echo "error: built binary not found at $BIN" >&2
 	exit 1

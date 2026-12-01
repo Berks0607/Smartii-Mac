@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   smoke:
-    runs-on: macos-26
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -15,7 +15,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          bash Scripts/make-app.sh release 2>&1 | tee /tmp/smartii-compile.log
+          SMARTII_UNIVERSAL=1 bash Scripts/make-app.sh release 2>&1 | tee /tmp/smartii-compile.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
