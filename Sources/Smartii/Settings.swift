@@ -36,6 +36,8 @@ final class SettingsWindowController: NSObject {
     private let referenceDrop = ReferenceDropView()
     private let wordMathCheckbox = NSButton(checkboxWithTitle: "Word / WordMat equations (structured RTF + linear fallback)", target: nil, action: nil)
     private let clipboardFormatPopup = NSPopUpButton()
+    private let answerLengthPopup = NSPopUpButton()
+    private let answerLengthDetail = NSTextField(wrappingLabelWithString: "")
     private let solveResponsePopup = NSPopUpButton()
     private let godResponsePopup = NSPopUpButton()
     private let completionCheckbox = NSButton(checkboxWithTitle: "Notify me when a background answer is ready", target: nil, action: nil)
@@ -318,6 +320,17 @@ final class SettingsWindowController: NSObject {
         wordMathInstructions.setContentHuggingPriority(.defaultLow, for: .horizontal)
         wordMathInstructions.setContentCompressionResistancePriority(.required, for: .vertical)
 
+        for length in Settings.AnswerLength.allCases {
+            answerLengthPopup.addItem(withTitle: length.title)
+            answerLengthPopup.lastItem?.representedObject = length.rawValue
+        }
+        answerLengthPopup.target = self
+        answerLengthPopup.action = #selector(answerLengthChanged)
+        answerLengthDetail.font = .systemFont(ofSize: 11)
+        answerLengthDetail.textColor = Palette.secondary
+        answerLengthDetail.preferredMaxLayoutWidth = S.contentW
+        answerLengthDetail.maximumNumberOfLines = 0
+
         for mode in Settings.ReferenceMode.allCases {
             referenceModePopup.addItem(withTitle: mode.title)
             referenceModePopup.lastItem?.representedObject = mode.rawValue
@@ -359,6 +372,8 @@ final class SettingsWindowController: NSObject {
             launchCheckbox,
             spacer(6),
             sectionTitle("Response behaviour"),
+            caption("Answer length"), answerLengthPopup,
+            answerLengthDetail,
             caption("Solve Screen shortcut"), solveResponsePopup,
             caption("Godmode shortcut"), godResponsePopup,
             completionCheckbox,
@@ -605,6 +620,8 @@ final class SettingsWindowController: NSObject {
         copyCheckbox.state = settings.autoCopyAnswer ? .on : .off
         soundsCheckbox.state = settings.soundsEnabled ? .on : .off
         contextCheckbox.state = settings.sendContext ? .on : .off
+        answerLengthPopup.selectItem(withTitle: settings.answerLength.title)
+        answerLengthChanged()
         solveResponsePopup.selectItem(withTitle: settings.solveResponseMode.title)
         godResponsePopup.selectItem(withTitle: settings.godmodeResponseMode.title)
         completionCheckbox.state = settings.completionNotifications ? .on : .off
@@ -807,6 +824,11 @@ final class SettingsWindowController: NSObject {
 
     @objc private func quitTapped() { NSApp.terminate(nil) }
 
+    @objc private func answerLengthChanged() {
+        let length = Settings.AnswerLength.resolve(answerLengthPopup.selectedItem?.representedObject as? String)
+        answerLengthDetail.stringValue = length.detail
+    }
+
     @objc private func referenceModeChanged() {
         let mode = Settings.ReferenceMode(rawValue: referenceModePopup.selectedItem?.representedObject as? String ?? "") ?? .balanced
         referenceModeDetail.stringValue = mode.detail
@@ -859,6 +881,7 @@ final class SettingsWindowController: NSObject {
         settings.autoCopyAnswer = (copyCheckbox.state == .on)
         settings.soundsEnabled = (soundsCheckbox.state == .on)
         settings.sendContext = (contextCheckbox.state == .on)
+        settings.answerLength = Settings.AnswerLength.resolve(answerLengthPopup.selectedItem?.representedObject as? String)
         settings.solveResponseMode = Settings.ResponseMode(rawValue: solveResponsePopup.selectedItem?.representedObject as? String ?? "") ?? .clipboard
         settings.godmodeResponseMode = Settings.ResponseMode(rawValue: godResponsePopup.selectedItem?.representedObject as? String ?? "") ?? .type
         settings.completionNotifications = completionCheckbox.state == .on

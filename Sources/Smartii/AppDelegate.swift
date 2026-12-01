@@ -463,12 +463,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let oldNotifications = settings.completionNotifications
         let oldFormat = settings.clipboardFormat
         let oldMath = settings.wordMathFormat
+        let oldAnswerLength = settings.answerLength
         defer {
             settings.solveResponseMode = oldSolve
             settings.godmodeResponseMode = oldGod
             settings.completionNotifications = oldNotifications
             settings.clipboardFormat = oldFormat
             settings.wordMathFormat = oldMath
+            settings.answerLength = oldAnswerLength
         }
         for mode in Settings.ResponseMode.allCases {
             settings.solveResponseMode = mode
@@ -478,6 +480,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 throw SmartiiError.message("Response mode persistence failed")
             }
         }
+        guard Settings.AnswerLength.resolve(nil) == .standard,
+              Settings.AnswerLength.resolve("invalid") == .standard,
+              Set(Settings.AnswerLength.allCases.map { $0.instruction }).count == Settings.AnswerLength.allCases.count else {
+            throw SmartiiError.message("Answer length defaults or prompt instructions failed")
+        }
+        for length in Settings.AnswerLength.allCases {
+            settings.answerLength = length
+            guard settings.answerLength == length, !length.detail.isEmpty else {
+                throw SmartiiError.message("Answer length setting persistence failed")
+            }
+        }
+        settings.answerLength = .standard
+        print("PASS: answer length modes, default and persistence")
         settings.completionNotifications = false
         settings.clipboardFormat = .plain
         finishAnswer(question: "Smoke test", answer: "**Clipboard** smoke test", isGodmode: false, mode: .clipboard, target: nil)
@@ -610,7 +625,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         Inspect mathematical notation directly in the screenshot, including stacked fractions, roots, indices, powers, matrices and summation limits. Reconstruct the intended expression from its two-dimensional layout rather than relying on OCR text alone. Before solving, internally compare the reconstructed expression against the image. Preserve grouping and signs. If a necessary symbol is unreadable, state the uncertainty rather than inventing it. Use the requested equation output format.
         """
-        let currentRequest = basePrompt + "\n\n" + answerOnly + selectionRule + mathRule + visualMathRule + reference
+        let currentRequest = basePrompt + "\n\n" + answerOnly + settings.answerLength.instruction + selectionRule + mathRule + visualMathRule + reference
         let prompt: String
         if imageDataURL != nil {
             prompt = screenshotPrompt(currentRequest: currentRequest, useContext: settings.sendContext)

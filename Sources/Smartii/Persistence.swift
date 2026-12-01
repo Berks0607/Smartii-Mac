@@ -277,6 +277,52 @@ final class Settings {
         set { defaults.set(newValue, forKey: "wordMathFormat") }
     }
 
+    enum AnswerLength: String, CaseIterable {
+        case concise, standard, detailed, stepByStep
+
+        var title: String {
+            switch self {
+            case .concise: return "Simple & precise"
+            case .standard: return "Standard (default)"
+            case .detailed: return "Detailed"
+            case .stepByStep: return "Step by step"
+            }
+        }
+
+        var detail: String {
+            switch self {
+            case .concise: return "Direct answer, essential facts and calculations only."
+            case .standard: return "Balanced answer with necessary explanations."
+            case .detailed: return "Fuller explanation, reasoning and relevant context."
+            case .stepByStep: return "Show the method and intermediate steps clearly."
+            }
+        }
+
+        var instruction: String {
+            let rule: String
+            switch self {
+            case .concise:
+                rule = "Be concise and precise. Give the direct result, essential formula and minimum necessary explanation. Avoid repetition and unnecessary background."
+            case .standard:
+                rule = "Use a standard balanced level of detail. Explain the essential reasoning and show necessary calculations without unnecessary elaboration."
+            case .detailed:
+                rule = "Provide a thorough explanation with relevant context, assumptions, formulas and reasoning. Include useful detail without repetition."
+            case .stepByStep:
+                rule = "Present the solution in logical steps. For calculations, identify the formula, substitute values, show intermediate calculations and give the final result with units. For theoretical questions, explain the reasoning in a clear sequence."
+            }
+            return "\n\nAnswer length preference: " + rule + " Follow explicit length or formatting instructions in the current request instead of this default. Never omit required answers, essential accuracy qualifications, or necessary steps merely to meet this preference."
+        }
+
+        static func resolve(_ raw: String?) -> AnswerLength {
+            AnswerLength(rawValue: raw ?? "") ?? .standard
+        }
+    }
+
+    var answerLength: AnswerLength {
+        get { AnswerLength.resolve(defaults.string(forKey: "answerLength")) }
+        set { defaults.set(newValue.rawValue, forKey: "answerLength") }
+    }
+
     enum ReferenceMode: String, CaseIterable {
         case fast, balanced, deep, automatic
         var title: String {
