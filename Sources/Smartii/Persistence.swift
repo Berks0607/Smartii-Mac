@@ -277,6 +277,39 @@ final class Settings {
         set { defaults.set(newValue, forKey: "wordMathFormat") }
     }
 
+    enum ReferenceMode: String, CaseIterable {
+        case fast, balanced, deep, automatic
+        var title: String {
+            switch self {
+            case .fast: return "Fast"
+            case .balanced: return "Balanced"
+            case .deep: return "Deep"
+            case .automatic: return "Automatic"
+            }
+        }
+        var detail: String {
+            switch self {
+            case .fast: return "Quick keyword search; fewer excerpts."
+            case .balanced: return "Keyword and related-term search; formulas and examples."
+            case .deep: return "More excerpts and an explicit answer cross-check."
+            case .automatic: return "Adjusts search depth to question complexity."
+            }
+        }
+    }
+
+    var referenceMode: ReferenceMode {
+        get { ReferenceMode(rawValue: defaults.string(forKey: "referenceMode") ?? "") ?? .balanced }
+        set { defaults.set(newValue.rawValue, forKey: "referenceMode") }
+    }
+    var referencePriority: Bool {
+        get { defaults.object(forKey: "referencePriority") == nil || defaults.bool(forKey: "referencePriority") }
+        set { defaults.set(newValue, forKey: "referencePriority") }
+    }
+    var referenceCitations: Bool {
+        get { defaults.bool(forKey: "referenceCitations") }
+        set { defaults.set(newValue, forKey: "referenceCitations") }
+    }
+
     var referenceEnabled: Bool {
         get { defaults.object(forKey: "referenceEnabled") == nil || defaults.bool(forKey: "referenceEnabled") }
         set { defaults.set(newValue, forKey: "referenceEnabled") }

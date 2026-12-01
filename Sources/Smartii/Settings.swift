@@ -28,6 +28,10 @@ final class SettingsWindowController: NSObject {
     private let soundsCheckbox = NSButton(checkboxWithTitle: "Play sounds", target: nil, action: nil)
     private let contextCheckbox = NSButton(checkboxWithTitle: "Send recent messages for context", target: nil, action: nil)
     private let referenceCheckbox = NSButton(checkboxWithTitle: "Use relevant reference files", target: nil, action: nil)
+    private let referenceModePopup = NSPopUpButton()
+    private let referenceModeDetail = NSTextField(wrappingLabelWithString: "")
+    private let referencePriorityCheckbox = NSButton(checkboxWithTitle: "Prioritize uploaded teaching materials", target: nil, action: nil)
+    private let referenceCitationsCheckbox = NSButton(checkboxWithTitle: "Include document and page references", target: nil, action: nil)
     private let referenceStatus = NSTextField(labelWithString: "")
     private let referenceDrop = ReferenceDropView()
     private let wordMathCheckbox = NSButton(checkboxWithTitle: "Word / WordMat equations (structured RTF + linear fallback)", target: nil, action: nil)
@@ -260,7 +264,7 @@ final class SettingsWindowController: NSObject {
         modelPopup.widthAnchor.constraint(equalToConstant: S.contentW).isActive = true
 
         // Checkboxes.
-        for box in [copyCheckbox, soundsCheckbox, contextCheckbox, completionCheckbox, launchCheckbox, wordMathCheckbox, referenceCheckbox] {
+        for box in [copyCheckbox, soundsCheckbox, contextCheckbox, completionCheckbox, launchCheckbox, wordMathCheckbox, referenceCheckbox, referencePriorityCheckbox, referenceCitationsCheckbox] {
             box.target = self
             if let cell = box.cell as? NSButtonCell { cell.font = .systemFont(ofSize: 13) }
             box.contentTintColor = Palette.text
@@ -314,6 +318,17 @@ final class SettingsWindowController: NSObject {
         wordMathInstructions.setContentHuggingPriority(.defaultLow, for: .horizontal)
         wordMathInstructions.setContentCompressionResistancePriority(.required, for: .vertical)
 
+        for mode in Settings.ReferenceMode.allCases {
+            referenceModePopup.addItem(withTitle: mode.title)
+            referenceModePopup.lastItem?.representedObject = mode.rawValue
+        }
+        referenceModePopup.target = self
+        referenceModePopup.action = #selector(referenceModeChanged)
+        referenceModeDetail.font = .systemFont(ofSize: 11)
+        referenceModeDetail.textColor = Palette.secondary
+        referenceModeDetail.preferredMaxLayoutWidth = S.contentW
+        referenceModeDetail.maximumNumberOfLines = 0
+
         referenceDrop.onDrop = { [weak self] urls in self?.importReferences(urls) }
         referenceDrop.translatesAutoresizingMaskIntoConstraints = false
         referenceDrop.widthAnchor.constraint(equalToConstant: S.contentW).isActive = true
@@ -357,6 +372,11 @@ final class SettingsWindowController: NSObject {
             referenceButtons,
             referenceStatus,
             referenceNote,
+            sectionTitle("Reference Intelligence"),
+            caption("Search configuration"), referenceModePopup,
+            referenceModeDetail,
+            referencePriorityCheckbox,
+            referenceCitationsCheckbox,
             spacer(6),
             permissions,
             spacer(6),
@@ -591,6 +611,10 @@ final class SettingsWindowController: NSObject {
         clipboardFormatPopup.selectItem(withTitle: settings.clipboardFormat.title)
         wordMathCheckbox.state = settings.wordMathFormat ? .on : .off
         referenceCheckbox.state = settings.referenceEnabled ? .on : .off
+        referenceModePopup.selectItem(withTitle: settings.referenceMode.title)
+        referenceModeChanged()
+        referencePriorityCheckbox.state = settings.referencePriority ? .on : .off
+        referenceCitationsCheckbox.state = settings.referenceCitations ? .on : .off
         refreshReferenceStatus()
         launchCheckbox.state = settings.launchAtLogin ? .on : .off
         statusLabel.stringValue = ""
@@ -783,6 +807,11 @@ final class SettingsWindowController: NSObject {
 
     @objc private func quitTapped() { NSApp.terminate(nil) }
 
+    @objc private func referenceModeChanged() {
+        let mode = Settings.ReferenceMode(rawValue: referenceModePopup.selectedItem?.representedObject as? String ?? "") ?? .balanced
+        referenceModeDetail.stringValue = mode.detail
+    }
+
     private func refreshReferenceStatus() {
         referenceStatus.stringValue = "\(ReferenceLibrary.shared.count) indexed files"
     }
@@ -835,6 +864,9 @@ final class SettingsWindowController: NSObject {
         settings.completionNotifications = completionCheckbox.state == .on
         settings.wordMathFormat = wordMathCheckbox.state == .on
         settings.referenceEnabled = referenceCheckbox.state == .on
+        settings.referenceMode = Settings.ReferenceMode(rawValue: referenceModePopup.selectedItem?.representedObject as? String ?? "") ?? .balanced
+        settings.referencePriority = referencePriorityCheckbox.state == .on
+        settings.referenceCitations = referenceCitationsCheckbox.state == .on
         settings.clipboardFormat = Settings.ClipboardFormat(rawValue: clipboardFormatPopup.selectedItem?.representedObject as? String ?? "") ?? .plain
         let key = liveKey()
         if !key.isEmpty { settings.setAPIKey(key, for: id) }
