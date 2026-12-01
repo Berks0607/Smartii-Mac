@@ -7,8 +7,8 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "Smartii",
-            path: "Sources/Smartii",
-            swiftSettings: [.swiftLanguageMode(.v5)]
+            path: "Sources/Smartii"
         )
-    ]
+    ],
+    swiftLanguageModes: [.v5]
 )

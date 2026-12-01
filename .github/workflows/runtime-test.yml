@@ -10,13 +10,13 @@ jobs:
     runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Compile app (capture diagnostics)
         shell: bash
         run: |
           set -o pipefail
           SMARTII_UNIVERSAL=1 bash Scripts/make-app.sh release 2>&1 | tee /tmp/smartii-compile.log
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: compile-diagnostics
@@ -41,8 +41,9 @@ jobs:
           cat /tmp/smartii-smoke.log
           echo "FAIL: app did not complete control smoke test within 60 seconds"
           exit 1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: runtime-smoke-log
           path: /tmp/smartii-smoke.log
+          if-no-files-found: ignore

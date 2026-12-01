@@ -10,14 +10,14 @@ jobs:
     runs-on: macos-15-intel
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: swift --version
       - name: Compile app (capture diagnostics)
         shell: bash
         run: |
           set -o pipefail
           SMARTII_UNIVERSAL=1 bash Scripts/make-app.sh release 2>&1 | tee /tmp/smartii-compile.log
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: compile-diagnostics
@@ -57,11 +57,12 @@ jobs:
           kill "$pid" || true
           cat /tmp/smartii-smoke.log
           exit 1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: installer-smoke-log
           path: /tmp/smartii-smoke.log
+          if-no-files-found: ignore
       - name: Package DMG
         run: |
           mkdir -p build/staging
@@ -69,7 +70,7 @@ jobs:
           ln -s /Applications build/staging/Applications
           hdiutil create -srcfolder build/staging -volname Smartii -format UDZO build/Smartii-Codex.dmg
           hdiutil verify build/Smartii-Codex.dmg
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: Smartii-Codex
           path: build/Smartii-Codex.dmg
