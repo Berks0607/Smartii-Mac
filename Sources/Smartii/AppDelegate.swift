@@ -94,7 +94,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async {
                 do {
                     guard let item = self.statusItem, item.isVisible,
-                          item.button?.title == "Smartii",
+                          item.button?.image != nil,
+                          item.button?.title == "",
+                          item.length == 24,
                           item.menu?.items.contains(where: { $0.action == #selector(self.menuQuit) }) == true else {
                         throw SmartiiError.message("Menu bar item or Quit action missing")
                     }
@@ -174,15 +176,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Status item & menu
 
     private func setUpStatusItem() {
-        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        let item = NSStatusBar.system.statusItem(withLength: 24)
         item.autosaveName = "SmartiiStatusItem"
         item.isVisible = true
         item.behavior = []
         if let button = item.button {
-            button.image = NSImage(systemSymbolName: "bubble.left.and.bubble.right.fill", accessibilityDescription: "Smartii") ?? AppDelegate.makeMenuBarIcon()
+            let icon = NSImage(systemSymbolName: "bubble.left.fill", accessibilityDescription: "Smartii")?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 13, weight: .medium)) ?? AppDelegate.makeMenuBarIcon()
+            button.image = icon
             button.image?.isTemplate = true
-            button.imagePosition = .imageLeading
-            button.title = "Smartii"
+            button.imagePosition = .imageOnly
+            button.title = ""
+            button.setAccessibilityLabel("Smartii")
             button.toolTip = "Smartii — Ask, Settings, History and Quit"
         }
 
