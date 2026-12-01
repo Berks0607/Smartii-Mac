@@ -7,14 +7,14 @@ enum NativeWordMath {
     static func escape(_ s: String) -> String {
         s.utf16.map { u -> String in
             switch u {
-            case 92, 123, 125: return "\\" + String(UnicodeScalar(u)!)
-            case 32...126: return String(UnicodeScalar(u)!)
+            case 92, 123, 125: return "\\" + String(decoding: [u], as: UTF16.self)
+            case 32...126: return String(decoding: [u], as: UTF16.self)
             default: return "\\u\(Int16(bitPattern: u))?"
             }
         }.joined()
     }
 
-    private static func run(_ s: String) -> String { "{\\mr " + escape(s) + "}" }
+    private static func run(_ s: String) -> String { "{\\mr\\f1 " + escape(s) + "}" }
     private static func group(_ s: String, _ body: String) -> String { "{\\" + s + " " + body + "}" }
 
     private static func outer(_ s: String) -> String? {
@@ -55,22 +55,34 @@ enum NativeWordMath {
             if let caret = top(head, chars: "^") {
                 let lower = String(head[head.index(head.startIndex, offsetBy: 2)..<caret])
                 let upper = String(head[head.index(after: caret)...])
-                return group("mnary", group("mnaryPr", group("mchr", escape("∑"))) + group("msub", operand(lower, depth: depth)) + group("msup", operand(upper, depth: depth)) + group("me", operand(tail, depth: depth)))
+                let properties = group("mnaryPr", group("mchr", escape("∑")))
+                let sub = group("msub", operand(lower, depth: depth))
+                let sup = group("msup", operand(upper, depth: depth))
+                let body = group("me", operand(tail, depth: depth))
+                return group("mnary", properties + sub + sup + body)
             }
         }
         if let i = top(s, chars: "·×") {
             return render(String(s[..<i]), depth: depth+1) + run(String(s[i])) + render(String(s[s.index(after: i)...]), depth: depth+1)
         }
         if let i = top(s, chars: "/") {
-            return group("mf", group("mfPr", group("mtype", "bar")) + group("mnum", operand(String(s[..<i]), depth: depth)) + group("mden", operand(String(s[s.index(after: i)...]), depth: depth)))
+            let numerator = group("mnum", operand(String(s[..<i]), depth: depth))
+            let denominator = group("mden", operand(String(s[s.index(after: i)...]), depth: depth))
+            return group("mf", group("mfPr", group("mtype", "bar")) + numerator + denominator)
         }
         if let i = top(s, chars: "_^") {
             let base = String(s[..<i])
             let suffix = String(s[s.index(after: i)...])
             if s[i] == "_", let j = top(suffix, chars: "^") {
-                return group("msSubSup", group("me", render(base, depth: depth+1)) + group("msub", operand(String(suffix[..<j]), depth: depth)) + group("msup", operand(String(suffix[suffix.index(after: j)...]), depth: depth)))
+                let baseGroup = group("me", render(base, depth: depth+1))
+                let subGroup = group("msub", operand(String(suffix[..<j]), depth: depth))
+                let supGroup = group("msup", operand(String(suffix[suffix.index(after: j)...]), depth: depth))
+                return group("msSubSup", baseGroup + subGroup + supGroup)
             }
-            return group(s[i] == "_" ? "msSub" : "msSup", group("me", render(base, depth: depth+1)) + group(s[i] == "_" ? "msub" : "msup", operand(suffix, depth: depth)))
+            let isSub = s[i] == "_"
+            let baseGroup = group("me", render(base, depth: depth+1))
+            let script = group(isSub ? "msub" : "msup", operand(suffix, depth: depth))
+            return group(isSub ? "msSub" : "msSup", baseGroup + script)
         }
         if s.hasPrefix("√"), let inside = outer(String(s.dropFirst())) {
             return group("mrad", group("mradPr", group("mdegHide", "1")) + group("mdeg", "") + group("me", render(inside, depth: depth+1)))
@@ -86,17 +98,17 @@ enum NativeWordMath {
         var lines: [String] = []
         for line in raw.components(separatedBy: "\n") {
             let s = line.trimmingCharacters(in: .whitespaces)
-            if s.hasPrefix("~~~") || s.hasPrefix(String(repeating: String(UnicodeScalar(96)!), count: 3)) {
+            if s.hasPrefix("~~~") || s.hasPrefix("```") {
                 inFence.toggle()
                 lines.append(escape(line))
                 continue
             }
-            let tick = Character(UnicodeScalar(96)!)
+            let tick: Character = "`"
             if !inFence, s.first == tick, s.last == tick, s.count > 2 {
                 let expr = String(s.dropFirst().dropLast())
                 if expr.contains("=") || expr.contains("/") || expr.contains("∑") || expr.contains("√") || expr.contains("^") {
                     hasMath = true
-                    lines.append("{\\mmath {\\*\\moMath " + render(expr) + "}}")
+                    lines.append("{\\mmath{\\*\\moMathPara{\\*\\moMath\\f1 " + render(expr) + "}}}")
                     continue
                 }
             }
@@ -107,7 +119,7 @@ enum NativeWordMath {
     }
 
     static func smokeTest() throws {
-        let tick = String(UnicodeScalar(96)!)
+        let tick = "`"
         let sample = "Nutidsværdi:\n" + tick + "PV=FV/((1+r)^n)" + tick
         guard let data = rtf(sample), let output = String(data: data, encoding: .utf8),
               output.contains("\\moMath"), output.contains("\\mf "), output.contains("\\mnum"),
